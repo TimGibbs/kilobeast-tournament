@@ -1,0 +1,7 @@
+{
+  "rules": "0.2.0",
+  "sha256": {
+    "engine.js": "56459ae8f1a7953779b174390456d21f0d10c01b7cb6ca6d6afd14f19ac35b6c",
+    "creature-file.js": "abbc147270cf89adfc2e41a7ae59673e7450f885756915a082d07689477366d9"
+  }
+}
