@@ -1,9 +1,10 @@
 {
   "rules": "0.4.0",
   "sha256": {
-    "engine.js": "c0e6a749e8170729da6f5b77fac86df8b37af68821dd115580536c8409a65802",
-    "creature-file.js": "1ca620891bbf540e899d51469ba921efc576b44f13835bfb9e099641c7eeb123",
-    "fair-play.js": "e7a65fdec7f9844b3cfe4e18c41f162ffdadb78b0b7fd1d5e27968fbefe04289",
-    "cup.js": "c5ff71884ab087ccc6059ff6c270e8df6ad03a98b1e5e0b13760c7ec94685a17"
+    "creature-file.js": "16e26dcb605376a97af1879cd2f0444d38c166a74034b2bb566022f04df4f6a8",
+    "cup.js": "e5bb5145e5251b6ee78dd4edabcd9f73ec12b644068c9db6d159f668e5521946",
+    "engine.js": "e9dbb03540b2b04dae8bde2585efff11d4ff4655231c6455eeab5cfe13a2e058",
+    "fair-play.js": "a8f4de080a5563431d2c50369e45ef525172da9562c333cc6b14db07705fb5fd",
+    "index.js": "783d57f6f31e1aec21216abde01383cb3aecbc15ef358af3ca5461db9baa0129"
   }
 }

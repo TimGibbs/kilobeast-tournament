@@ -9,4 +9,4 @@ Host a [Kilobeast](https://about.tgibbs.uk/kilobeast/) tournament in your browse
 
 Nothing is uploaded: the files are read in the browser.
 
-This repo is filled by a release step, so changes made here are overwritten. `rules/` is identical to the copy in the game, and `rules.json` names its version.
+This repo is filled by a release step, so changes made here are overwritten. The JavaScript is built from TypeScript in [kilobeast-dev](https://github.com/TimGibbs/kilobeast-dev). `rules/` is identical to the copy in the game, and `rules.json` names its version.

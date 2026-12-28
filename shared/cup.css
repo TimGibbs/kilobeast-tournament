@@ -1,4 +1,4 @@
-/* How tournaments look, in the game and on the tournament page. Goes with js/cup-view.js. */
+/* How tournaments look, in the game and on the tournament page. Goes with cup-view.ts. */
 :root{--night:#3b2748}
 .sheet .btn.alt{background:#fff}
 .sheet{background:var(--paper);border-top:14px solid var(--manila);border-radius:14px;padding:18px;display:grid;gap:14px}
