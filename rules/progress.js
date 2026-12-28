@@ -1,20 +1,21 @@
 // What a keeper builds up over many creatures: the types that will come out for them, the subtypes they can merge in,
 // the buildings in the pasture and the items to add to a merge.
 // Everything here is kept in the save. None of it changes how a bout plays out.
+// `text` and `does` are what the game says: a hint, with no numbers in it. `exact` is what the wiki says, where that differs.
 import { ANY_THEME, FAMILIES, FAM_KEYS, ITEMS, LOAD, RANKS, STUDY_COST, THEMES, clamp, mergeSubs, pick, practise, subName, subOf } from './engine.js';
 const own = (s) => [...(s.beast ? [s.beast] : []), ...s.archive.filter(b => !b.guest)]; // visitors were raised by somebody else
 const topRank = (l) => Math.max(-1, ...l.map(b => b.rank)), rank = (r) => RANKS.indexOf(r), yes = (v) => v ? 1 : 0;
 const GOALS = [
-    { fam: 'reeltail', text: 'Win a cup or an exam.', need: 1, have: s => yes(own(s).some(b => b.cups > 0)) },
-    { fam: 'tabulisk', text: 'Win 20 bouts in cups and exams, counting all your creatures.', need: 20, have: s => s.won || 0 },
-    { fam: 'brackrab', text: 'Reach rank C.', need: 1, have: s => yes(s.best >= rank('C')) },
-    { fam: 'zipodillo', text: 'Move a creature of rank D or higher to the archive.', need: 1, have: s => yes(topRank(s.archive.filter(b => !b.guest)) >= rank('D')) },
-    { fam: 'hyperlynx', text: 'Hatch a creature by merging two others.', need: 1, have: s => yes(own(s).some(b => b.parents)) },
-    { fam: 'loadstool', text: 'Raise a creature until it is 90 weeks old.', need: 90, have: s => Math.max(0, ...own(s).map(b => b.age)) },
-    { fam: 'polygoat', text: 'Take a merged creature to rank B.', need: 1, have: s => yes(topRank(own(s).filter(b => b.parents)) >= rank('B')) },
-    { fam: 'fontelope', text: 'Reach rank A.', need: 1, have: s => yes(s.best >= rank('A')) },
-    { fam: 'inboxer', text: 'Use a sealed envelope in a merge.', need: 1, have: () => 0 },
-    { fam: 'cachalot', text: 'Use a message in a bottle in a merge.', need: 1, have: () => 0 },
+    { fam: 'reeltail', text: 'It lives for the big finish. Show it that you can win the whole thing.', exact: 'Win a cup or an exam.', need: 1, have: s => yes(own(s).some(b => b.cups > 0)) },
+    { fam: 'tabulisk', text: 'It keeps score. Win plenty of bouts that count, with as many creatures as you like.', exact: 'Win 20 bouts in cups and exams, counting all your creatures.', need: 20, have: s => s.won || 0 },
+    { fam: 'brackrab', text: 'It likes things done properly. Climb a fair way up the ranks.', exact: 'Reach rank C.', need: 1, have: s => yes(s.best >= rank('C')) },
+    { fam: 'zipodillo', text: 'It keeps things safe. Let a creature that has moved up in rank retire to your archive.', exact: 'Move a creature of rank D or higher to the archive.', need: 1, have: s => yes(topRank(s.archive.filter(b => !b.guest)) >= rank('D')) },
+    { fam: 'hyperlynx', text: 'It is drawn to anything linked. Make one creature out of two.', exact: 'Hatch a creature by merging two others.', need: 1, have: s => yes(own(s).some(b => b.parents)) },
+    { fam: 'loadstool', text: 'It has all the time in the world. Raise a creature to a ripe old age.', exact: 'Raise a creature until it is 90 weeks old.', need: 90, have: s => Math.max(0, ...own(s).map(b => b.age)) },
+    { fam: 'polygoat', text: 'It looks up to climbers. Take a merged creature high up the ranks.', exact: 'Take a merged creature to rank B.', need: 1, have: s => yes(topRank(own(s).filter(b => b.parents)) >= rank('B')) },
+    { fam: 'fontelope', text: 'It has high standards. Get within sight of the very top rank.', exact: 'Reach rank A.', need: 1, have: s => yes(s.best >= rank('A')) },
+    { fam: 'inboxer', text: 'It is waiting for the post. Something sealed, added to a merge, would bring it out.', exact: 'Use a sealed envelope in a merge.', need: 1, have: () => 0 },
+    { fam: 'cachalot', text: 'It is listening for a message from the sea. Add one to a merge.', exact: 'Use a message in a bottle in a merge.', need: 1, have: () => 0 },
 ];
 const goalFor = (k) => GOALS.find(g => g.fam === k);
 const isOpen = (s, k) => !goalFor(k) || !!s.open?.includes(k);
@@ -28,22 +29,25 @@ function openEarned(s) {
 function openBy(s, k) { if (isOpen(s, k))
     return false; s.open = [...(s.open || []), k]; return true; }
 const EXTRAS = {
-    card: { name: 'Memory card', text: 'The new creature starts with 5 more composure', rank: 0, apply: b => { b.composure += 5; } },
-    blanket: { name: 'Baby blanket', text: 'The new creature starts with 20 more bond', rank: 0, apply: b => { b.bond = clamp(b.bond + 20, 0, 100); } },
-    token: { name: 'Arcade token', text: 'Makes the subtype Arcade', theme: 'arcade', win: 'robin', rank: rank('E') },
-    key: { name: 'Winding key', text: 'Makes the subtype Clockwork', theme: 'clockwork', win: 'groups', rank: rank('D') },
-    gold: { name: 'Gold bar', text: 'Makes the subtype Gilded', theme: 'gilded', win: 'swiss', rank: rank('B') },
-    seed: { name: 'Strange seed', text: 'Makes the subtype Overgrown', theme: 'overgrown', rank: rank('E') },
-    goo: { name: 'Jar of goo', text: 'Makes the subtype Gooey', theme: 'gooey', rank: rank('D') },
-    sugar: { name: 'Sugar cube', text: 'Makes the subtype Candy', theme: 'candy', rank: rank('C') },
-    envelope: { name: 'Sealed envelope', text: 'Makes the new creature an Inboxer', fam: 'inboxer', win: 'knockout', rank: rank('C') },
-    bottle: { name: 'Message in a bottle', text: 'Makes the new creature a Cachalot', fam: 'cachalot', win: 'any', rank: rank('A') },
-    lantern: { name: "Jack-o'-lantern", text: 'Makes the subtype Halloween', theme: 'halloween', month: 9, rank: rank('E') },
+    card: { name: 'Memory card', text: 'The new creature starts out steadier', exact: 'The new creature starts with 5 more composure', rank: 0, apply: b => { b.composure += 5; } },
+    blanket: { name: 'Baby blanket', text: 'The new creature trusts you sooner', exact: 'The new creature starts with 20 more bond', rank: 0, apply: b => { b.bond = clamp(b.bond + 20, 0, 100); } },
+    token: { name: 'Arcade token', text: 'Turns the new creature into something out of an arcade', exact: 'Makes the subtype Arcade', theme: 'arcade', win: 'robin', rank: rank('E') },
+    key: { name: 'Winding key', text: 'Makes the new creature tick', exact: 'Makes the subtype Clockwork', theme: 'clockwork', win: 'groups', rank: rank('D') },
+    gold: { name: 'Gold bar', text: 'Gives the new creature a very expensive finish', exact: 'Makes the subtype Gilded', theme: 'gilded', win: 'swiss', rank: rank('B') },
+    seed: { name: 'Strange seed', text: 'Something will grow all over the new creature', exact: 'Makes the subtype Overgrown', theme: 'overgrown', rank: rank('E') },
+    goo: { name: 'Jar of goo', text: 'The new creature will not quite hold its shape', exact: 'Makes the subtype Gooey', theme: 'gooey', rank: rank('D') },
+    sugar: { name: 'Sugar cube', text: 'Makes the new creature sweet all the way through', exact: 'Makes the subtype Candy', theme: 'candy', rank: rank('C') },
+    envelope: { name: 'Sealed envelope', text: 'Whoever is inside is itching for a fight, and would come out as the new creature', exact: 'Makes the new creature an Inboxer', fam: 'inboxer', win: 'knockout', rank: rank('C') },
+    bottle: { name: 'Message in a bottle', text: 'Something enormous is calling from inside, and would come out as the new creature', exact: 'Makes the new creature a Cachalot', fam: 'cachalot', win: 'any', rank: rank('A') },
+    lantern: { name: "Jack-o'-lantern", text: 'Puts the new creature in fancy dress', exact: 'Makes the subtype Halloween', theme: 'halloween', month: 9, rank: rank('E') },
 };
 const EXTRA_KEYS = Object.keys(EXTRAS);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], monthOf = (week) => Math.floor((week - 1) / 4) % 12;
 const CUP_NAMES = { robin: 'a round robin', knockout: 'a knockout', groups: 'a groups and final cup', swiss: 'a Swiss cup', any: 'any open cup' };
 const howToGet = ({ win, month, rank }) => month !== undefined ? `Found while exploring in ${MONTHS[month]}` : win ? `Win ${CUP_NAMES[win]}${rank ? ` at rank ${RANKS[rank]} or higher` : ''}` : `Found while exploring${rank ? `, once you have reached rank ${RANKS[rank]}` : ''}`;
+// The same for the game, as a hint. The wiki has the ranks and the month.
+const CLIMBED = ['', ', once you have climbed a little', ', once you have climbed a fair way', ', once you have climbed a long way'];
+const hintToGet = ({ win, month, rank }) => month !== undefined ? 'Found while exploring, at the time of year you would expect' : `${win ? `A prize for winning ${CUP_NAMES[win]}` : 'Found while exploring'}${CLIMBED[Math.min(rank, 3)]}`;
 const extrasOf = (s, k) => s.extras?.[k] || 0;
 const knows = (s, k) => !THEMES[k].earned || !!s.themes?.includes(k);
 const spent = (s, k) => { const { fam, theme } = EXTRAS[k]; return !!(fam && isOpen(s, fam)) || !!(theme && knows(s, theme)); }; // what it opens is open already
@@ -93,13 +97,14 @@ function learnTheme(s, b) { const t = ANY_THEME.find(k => k === subOf(b)); if (!
     return false; s.themes = [...(s.themes || []), t]; return true; }
 const LEVELS = [{ cost: 1200, rank: rank('D') }, { cost: 3600, rank: rank('C') }, { cost: 9000, rank: rank('A') }];
 const SIZES = ['', 'Small', 'Medium', 'Large', 'Huge'], FIRST_ROOM = 2; // a new barn has room for anything up to medium
+const MORE = ['', 'a little', 'a good deal', 'far'];
 const BUILDINGS = {
     barn: { name: 'Bigger barn', text: 'The barn has room for small and medium creatures.', does: n => `Room for ${SIZES[FIRST_ROOM + n].toLowerCase()} creatures`, levels: [{ cost: 1600, rank: rank('D') }, { cost: 5000, rank: rank('C') }] },
-    shed: { name: 'Sleep mode shed', text: 'Somewhere dark and quiet to rest.', does: n => `Rest takes ${6 * n} more off fatigue`, levels: LEVELS },
-    yard: { name: 'Crash mats', text: 'Soft landings for hard drills.', does: n => `Light drills tire it ${n} less, heavy drills ${2 * n} less`, levels: LEVELS },
-    hall: { name: 'Reading room', text: 'Somewhere quiet to go over what the trainer said.', does: n => `The trainer charges ${50 * n} cr less. Lessons and spars tire it ${2 * n} less`, levels: LEVELS },
-    pond: { name: 'Screensaver pond', text: 'Nobody can stay cross while watching it.', does: n => `Stress goes down ${n} more every week`, levels: LEVELS },
-    nursery: { name: 'Warm nursery', text: 'New creatures hatch on top of a running server.', does: n => `Hatchlings start with ${8 * n} more bond`, levels: LEVELS },
+    shed: { name: 'Sleep mode shed', text: 'Somewhere dark and quiet to rest.', does: n => `Rest clears ${MORE[n]} more fatigue`, exact: n => `Rest takes ${6 * n} more off fatigue`, levels: LEVELS },
+    yard: { name: 'Crash mats', text: 'Soft landings for hard drills.', does: n => `Drills are ${MORE[n]} less tiring, heavy ones most of all`, exact: n => `Light drills tire it ${n} less, heavy drills ${2 * n} less`, levels: LEVELS },
+    hall: { name: 'Reading room', text: 'Somewhere quiet to go over what the trainer said.', does: n => `The trainer charges ${MORE[n]} less, and lessons and spars less tiring`, exact: n => `The trainer charges ${50 * n} cr less. Lessons and spars tire it ${2 * n} less`, levels: LEVELS },
+    pond: { name: 'Screensaver pond', text: 'Nobody can stay cross while watching it.', does: n => `Stress fades ${MORE[n]} faster`, exact: n => `Stress goes down ${n} more every week`, levels: LEVELS },
+    nursery: { name: 'Warm nursery', text: 'New creatures hatch on top of a running server.', does: n => `Hatchlings trust you ${MORE[n]} more from the start`, exact: n => `Hatchlings start with ${8 * n} more bond`, levels: LEVELS },
     frame: { name: 'Climbing frame', text: 'Somewhere high to stand and look down on people.', does: () => trains('frame'), levels: [{ cost: 1400, rank: rank('D') }] },
     ring: { name: 'Boxing ring', text: 'Four posts and a bell. The bell is mostly for show.', does: () => trains('ring'), levels: [{ cost: 1400, rank: rank('D') }] },
     pool: { name: 'Deep pool', text: 'Nobody has found the bottom yet.', does: () => trains('pool'), levels: [{ cost: 1800, rank: rank('D') }] },
@@ -163,4 +168,4 @@ function catchUp(s) {
     s.extras ??= {};
     return s;
 }
-export { MONTHS, monthOf, GOALS, goalFor, isOpen, openEarned, openBy, EXTRAS, EXTRA_KEYS, howToGet, extrasOf, knows, addExtra, rareFinds, rareChance, explore, cupGift, mergeChoice, learnTheme, BUILDINGS, BUILDING_KEYS, FACILITIES, LEVELS, SIZES, FIRST_ROOM, sizeOf, roomIn, fits, missing, levelOf, nextLevel, VISITS, HALF_YEAR, visiting, nextVisit, inForm, builder, offers, canBuild, build, loadsAt, studyCost, calm, welcomeHatchling, catchUp };
+export { MONTHS, monthOf, GOALS, goalFor, isOpen, openEarned, openBy, EXTRAS, EXTRA_KEYS, howToGet, hintToGet, extrasOf, knows, addExtra, rareFinds, rareChance, explore, cupGift, mergeChoice, learnTheme, BUILDINGS, BUILDING_KEYS, FACILITIES, LEVELS, SIZES, FIRST_ROOM, sizeOf, roomIn, fits, missing, levelOf, nextLevel, VISITS, HALF_YEAR, visiting, nextVisit, inForm, builder, offers, canBuild, build, loadsAt, studyCost, calm, welcomeHatchling, catchUp };

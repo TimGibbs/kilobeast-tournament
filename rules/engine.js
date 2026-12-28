@@ -467,15 +467,16 @@ const DRILLS = [
     { id: 'cold', name: 'Cold storage soak', heavy: 1, gain: { guard: 14, life: 7, logic: -3 } },
 ];
 const FOODS = {
-    scraps: { name: 'Temp-file scraps', cost: 40, stress: 6, bond: -1, text: 'Cheap. Nobody is proud of this.' },
-    mix: { name: 'Mixed bits', cost: 130, stress: -4, bond: 2, text: 'A decent, balanced month.' },
-    feast: { name: 'Warm cache feast', cost: 320, stress: -14, bond: 6, text: 'Rich and comforting.' },
+    scraps: { name: 'Temp-file scraps', cost: 40, stress: 6, bond: -1, text: 'Cheap. Nobody is proud of this, and it will sulk.' },
+    mix: { name: 'Mixed bits', cost: 130, stress: -4, bond: 2, text: 'A decent, balanced month. It takes the edge off.' },
+    feast: { name: 'Warm cache feast', cost: 320, stress: -14, bond: 6, text: 'Rich and comforting. A month of this calms anyone down.' },
 };
+// `text` is what the game says, with no numbers in it, and `exact` is for the wiki.
 const ITEMS = {
-    gel: { name: 'Cooling gel', cost: 120, text: 'Fatigue down 25', use: b => b.fatigue = Math.max(0, b.fatigue - 25) },
-    tune: { name: 'Lullaby chip', cost: 140, text: 'Stress down 20', use: b => b.stress = Math.max(0, b.stress - 20) },
-    bell: { name: 'Focus bell', cost: 220, text: 'Composure up 5', use: b => b.composure = Math.min(100, b.composure + 5) },
-    tape: { name: 'Backup tape', cost: 900, text: 'Adds 5 weeks of life (3 per beast)', max: 3, use: b => { b.left += 5; b.span += 5; } },
+    gel: { name: 'Cooling gel', cost: 120, text: 'Eases its fatigue', exact: 'Fatigue down 25', use: b => b.fatigue = Math.max(0, b.fatigue - 25) },
+    tune: { name: 'Lullaby chip', cost: 140, text: 'Eases its stress', exact: 'Stress down 20', use: b => b.stress = Math.max(0, b.stress - 20) },
+    bell: { name: 'Focus bell', cost: 220, text: 'Steadies its composure', exact: 'Composure up 5', use: b => b.composure = Math.min(100, b.composure + 5) },
+    tape: { name: 'Backup tape', cost: 900, text: 'Gives it a little more time, a few times at most', exact: 'Adds 5 weeks of life (3 per beast)', max: 3, use: b => { b.left += 5; b.span += 5; } },
 };
 function stage(b) {
     const f = b.age / (b.age + b.left || 1);
