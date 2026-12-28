@@ -220,24 +220,29 @@ function applyLesson(b, id, mul = 1) {
             teach(b.w, c, L.a, .85 * mul);
 }
 /* ---------- making beasts ---------- */
-function familyFor(ext, mime, magic) {
-    const has = (s) => s.split(' ').includes(ext);
-    if (has('png jpg jpeg gif webp bmp svg heic tif tiff psd ico raw avif ai'))
-        return 'pixmoth';
-    if (has('mp3 wav flac ogg m4a aac mid midi aiff opus wma'))
-        return 'subwoof';
-    if (has('mp4 mov mkv avi webm m4v wmv mpg mpeg'))
-        return 'reeltail';
-    if (has('zip rar 7z gz tar iso dmg bz2 xz jar cab pkg'))
-        return 'zipodillo';
-    if (has('js ts jsx tsx py java c cpp h cs go rs rb php html htm css sh sql swift kt lua vue yml yaml toml'))
-        return 'brackrab';
-    if (has('csv tsv xls xlsx xlsm ods json xml db sqlite parquet log dat sav'))
-        return 'tabulisk';
-    if (has('txt md pdf doc docx rtf odt epub pages ppt pptx key tex'))
-        return 'dogear';
-    if (has('exe dll bin so app msi apk rom'))
-        return 'daemote';
+// The file endings each type lives in. The wiki lists these too.
+const ENDINGS = {
+    pixmoth: 'png jpg jpeg gif webp bmp svg heic tif tiff psd ico raw avif ai',
+    subwoof: 'mp3 wav flac ogg m4a aac mid midi aiff opus wma',
+    reeltail: 'mp4 mov mkv avi webm m4v wmv mpg mpeg',
+    zipodillo: 'zip rar 7z gz tar iso dmg bz2 xz jar cab pkg',
+    brackrab: 'js ts jsx tsx py java c cpp h cs go rs rb php html htm css sh sql swift kt lua vue yml yaml toml',
+    tabulisk: 'csv tsv xls xlsx xlsm ods json xml db sqlite parquet log dat sav',
+    dogear: 'txt md pdf doc docx rtf odt epub pages ppt pptx key tex',
+    daemote: 'exe dll bin so app msi apk rom',
+};
+// Some files really are one thing inside another, and that is often the subtype.
+const INSIDE = [
+    ['docx xlsx pptx odt ods epub jar apk', 'zipodillo', ext => `a .${ext} file is really a zip inside`],
+    ['svg', 'brackrab', () => 'an .svg is a picture written as code'],
+    ['gif', 'reeltail', () => 'a .gif is a picture that thinks it is a video'],
+    ['html htm md', 'dogear', () => 'it is code that is mostly words'],
+    ['json xml', 'brackrab', () => 'its data is held together with brackets'],
+];
+function familyFor(ext, mime = '', magic) {
+    for (const k of FAM_KEYS)
+        if (ENDINGS[k]?.split(' ').includes(ext))
+            return k;
     if (/^image\//.test(mime))
         return 'pixmoth';
     if (/^audio\//.test(mime))
@@ -277,9 +282,8 @@ function readBytes({ name, size, mime, modified, bytes, now, host }) {
     const strain = size === 0 ? 'null' : h % 29 === 0 ? 'corrupt' : old ? 'legacy' : size < 4096 ? 'tiny' : size > 50 * 1048576 ? 'vast'
         : ent > 7.6 ? 'dense' : ent < 4.4 ? 'sparse' : 'crisp';
     const fam = familyFor(ext, mime || '', bytes), g = Math.imul(h ^ 0x5bd1e995, 2654435761) >>> 0;
-    // some files really are one thing inside another; otherwise the bytes decide
-    const inside = 'docx xlsx pptx odt ods epub jar apk'.split(' ').includes(ext) ? ['zipodillo', `a .${ext} file is really a zip inside`] : ext === 'svg' ? ['brackrab', 'an .svg is a picture written as code'] : ext === 'gif' ? ['reeltail', 'a .gif is a picture that thinks it is a video']
-        : 'html htm md'.split(' ').includes(ext) ? ['dogear', 'it is code that is mostly words'] : ext === 'json' || ext === 'xml' ? ['brackrab', 'its data is held together with brackets'] : null;
+    // what is inside the file, or else the bytes, decide the subtype
+    const found = INSIDE.find(([endings]) => endings.split(' ').includes(ext)), inside = found ? [found[1], found[2](ext)] : null;
     const roll = g % 100;
     let sub, subWhy = '';
     if (inside && inside[0] !== fam && roll < 50)
@@ -407,7 +411,8 @@ function doLesson(b, id) {
 }
 function endSpar(b) { b.composure = clamp(b.composure + 4, 0, 100); b.taught++; tire(b, ...LOAD.spar); for (const k of ['aim', 'speed', 'guard'])
     b.stats[k] += 3; return { extra: passWeek(b) }; }
-function doStudy(b, i) { equip(b, i); b.techs = [...new Set([...b.techs, i])].sort((x, y) => x - y); tire(b, ...LOAD.study); return { extra: passWeek(b, 2) }; }
+function doStudy(b, i) { equip(b, i); b.techs = [...new Set([...b.techs, i])].sort((x, y) => x - y); tire(b, ...LOAD.study); return { extra: passWeek(b, STUDY_WEEKS) }; }
+const STUDY_COST = 200, STUDY_WEEKS = 2, ARCHIVE_ROOM = 24;
 const canStudy = (b, i) => { const t = techOf(b, i); return b.stats[t.needStat] >= t.need; };
 function feed(b, k) { const f = FOODS[k], like = b.likes === k; tire(b, 0, f.stress - (like ? 6 : 0)); b.bond = clamp(b.bond + f.bond + (like ? 3 : 0), 0, 100); return like; }
 // Learning from watching you: every choice you made while driving.
@@ -467,7 +472,7 @@ const CUPS = {
 };
 const cupFormat = (w) => w % 8 === 0 ? null : Object.keys(CUPS)[Math.floor(w / 8) % 4];
 function makeCup(rank, exam, seed, format = null) { const used = []; return { rank, exam, format, foes: Array.from({ length: format ? CUPS[format].foes : 3 }, (_, i) => i).map(i => rival(rank, (seed * 101 + i * 7717 + rank * 13) >>> 0, used)) }; }
-const PRIZE = [350, 550, 850, 1300, 2000, 3500];
+const PRIZE = [350, 550, 850, 1300, 2000, 3500], RUNNER_UP = .45; // second place, or any two wins, earns this share
 /* ---------- the bout ---------- */
 const BAND_AT = [14, 34, 56], WALL = 50, TOUCH = 7, DT = 1 / 30, BOUT = 60;
 const DRAW = 2; // in place of a winner (0 or 1): time ran out with both on the same percentage of health
@@ -707,4 +712,4 @@ function review(b, m, verdict, instead) {
 /* ---------- new game / weeks ---------- */
 const cupWeek = (w) => w % 4 === 0, examWeek = (w) => w % 8 === 0;
 const newGame = () => ({ v: 1, seq: 0, at: 0, week: 1, cash: 900, beast: null, archive: [], items: { gel: 1, tune: 1 }, itemUsed: false, best: 0, champion: 0, seen: {}, cupSeed: Math.floor(Math.random() * 1e6), log: [] });
-export { RULES, FILES_FROM, NA, CELLS, equip, clamp, rngFrom, pick, STATS, STAT_INFO, RANKS, CONTROL, CONTROL_TEXT, FAMILIES, FAM_KEYS, ANY_FAM, TAG_TEXT, techOf, techCount, loadout, spotOf, GROWTH, THEMES, THEME_KEYS, SUB_KEYS, ANY_SUB, subOf, subName, isPure, kindName, grade, gradeLetter, growthMul, mergeSubs, STRAINS, NATURES, ACTIONS, ACTION_TEXT, BANDS, CHARGES, cellOf, cellParts, odds, teach, temperature, LESSONS, applyLesson, isCreatureFile, readBytes, newBeast, merge, DRILLS, FOODS, ITEMS, LOAD, stage, wear, wearIndex, slackChance, drillPreview, passWeek, tire, doDrill, doRest, doLesson, endSpar, doStudy, canStudy, feed, learnFromDemo, STYLES, rival, makeCup, CUPS, cupFormat, PRIZE, Bout, moments, review, cupWeek, examWeek, newGame, BOUT, DRAW, WALL, bandOf, DT, };
+export { RULES, FILES_FROM, NA, CELLS, equip, clamp, rngFrom, pick, STATS, STAT_INFO, RANKS, CONTROL, CONTROL_TEXT, FAMILIES, FAM_KEYS, ANY_FAM, TAG_TEXT, techOf, techCount, loadout, spotOf, GROWTH, THEMES, THEME_KEYS, SUB_KEYS, ANY_SUB, subOf, subName, isPure, kindName, grade, gradeLetter, growthMul, mergeSubs, STRAINS, NATURES, ACTIONS, ACTION_TEXT, BANDS, CHARGES, cellOf, cellParts, odds, teach, temperature, LESSONS, applyLesson, isCreatureFile, ENDINGS, INSIDE, familyFor, readBytes, newBeast, merge, DRILLS, FOODS, ITEMS, LOAD, stage, wear, wearIndex, slackChance, greatChance, drillPreview, passWeek, tire, doDrill, doRest, doLesson, endSpar, doStudy, canStudy, STUDY_COST, STUDY_WEEKS, ARCHIVE_ROOM, feed, learnFromDemo, STYLES, RIVAL_TOTAL, rival, makeCup, CUPS, cupFormat, PRIZE, RUNNER_UP, Bout, moments, review, cupWeek, examWeek, newGame, BOUT, DRAW, WALL, bandOf, DT, };
