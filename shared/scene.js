@@ -124,6 +124,7 @@ function boutEvent(e) { // one rules-engine event, made visible
   if (e.e === 'hit' || e.e === 'miss') { B.setAct(r, 'strike', true); const big = e.t.slot === 'b', a = r.root.position, b = o.root.position, col = r.pal.accent, y = 1.15; if (e.t.band > 0) shot(V(a.x, y, .3), V(b.x, e.e === 'hit' ? y : 2.7, .3), col, big, e.t.kind);
     if (e.e === 'hit') { o.pend = { at: e.t.band > 0 ? .17 : .08, e, big, col, y }; arena.userData.hype = Math.min(1, arena.userData.hype + (big ? .5 : .15)); } return; }
   if (e.e === 'shove') { B.setAct(r, 'strike', true); B.setAct(o, 'hurt', true); burst((rig.root.position.x + rivalRig.root.position.x) / 2, 1, .3, 0xffffff, 6, 3); return; }
+  if (e.e === 'end' && e.w === KB.DRAW) { rig.done = rivalRig.done = true; setTimeout(() => { if (bout) for (const r of [rig, rivalRig]) B.setAct(r, 'no', true); }, 260); return; }
   if (e.e === 'end') { const w = e.w ? rivalRig : rig, l = e.w ? rig : rivalRig; l.done = w.done = true; setTimeout(() => { if (!bout) return; B.setAct(w, 'cheer', true); B.setAct(l, e.how === 'KO' ? 'ko' : 'no', true); }, 260); arena.userData.hype = 1; }
 }
 function tick(dt) {

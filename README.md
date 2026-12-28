@@ -4,7 +4,7 @@ Host a [Kilobeast](https://about.tgibbs.uk/kilobeast/) tournament in your browse
 
 1. Everyone saves their creature as a `.kilo` file from the Beast page in the game, and sends it to the host.
 2. The host adds the files. Creatures that the rules could not have produced are turned away, with the reason.
-3. The host draws the bracket and plays or watches the bouts.
+3. The host picks a format (knockout, round robin, groups then knockout, or Swiss), makes the draw, and plays or watches the bouts.
 4. The host can save a `.kilocup` results file. Anyone can open it on the same page to watch the same bouts.
 
 Nothing is uploaded: the files are read in the browser.

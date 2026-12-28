@@ -44,19 +44,20 @@ function drillWeeks(b, hatch) {
 
 /* Reasons a creature is impossible, in words a player can read. An empty list means it passes. */
 function checkBeast(b) {
-  const hatch = newBeast({ fam: b.fam, sub: subOf(b), strain: b.strain, seed: b.seed }), out = [], bouts = b.wins + b.losses, first = b.gen === 1;
+  const hatch = newBeast({ fam: b.fam, sub: subOf(b), strain: b.strain, seed: b.seed }), out = [], draws = b.draws || 0, bouts = b.wins + b.losses + draws, first = b.gen === 1;
   if (b.nature !== hatch.nature) out.push('Its temperament does not match how it hatched.');
   if (b.age > hatch.span + TAPES + 1) out.push('It is older than its kind can live.');
   // moves: the ones it hatched with, up to three from its parents, and study trips for the rest
   const extra = b.techs.filter(i => !hatch.techs.includes(i)), unready = extra.filter(i => { const t = techOf(b, i); return b.stats[t.needStat] < t.need - 3 * b.age; }), free = first ? 0 : 3;
   if (unready.length > free) out.push(`It knows ${techOf(b, unready[free]).name}, but was never strong enough to learn it.`);
-  // rank and record: one cup every four weeks, one exam every eight, three wins to pass
-  if (bouts > 3 * (Math.floor(b.age / 4) + 1) || b.cups * 3 > b.wins) out.push('Its win record is not possible at its age.');
+  // rank and record: one cup every four weeks of three bouts, one exam every eight. A cup can be won with one bout
+  // lost, or some drawn. Every other cup can go to play-offs, so allow three more bouts there. A draw can mean one more bout.
+  if (bouts > 3 * (Math.floor(b.age / 4) + 1) + 3 * (Math.floor(b.age / 8) + 1) + draws || b.cups * 2 > b.wins + draws || b.rank * 3 > b.wins) out.push('Its win record is not possible at its age.');
   if (b.rank > b.cups || (b.rank && b.age < (b.rank - 1) * 8 + 1)) out.push(`It could not have reached rank ${RANKS[b.rank]} yet.`);
-  const spent = b.taught + 2 * Math.max(0, extra.length - free) + Math.ceil(bouts / 3), weeks = b.age - spent;
+  const spent = b.taught + 2 * Math.max(0, extra.length - free) + Math.ceil(bouts / 6), weeks = b.age - spent;
   if (weeks < 0) out.push('It has done more than fits in its age.');
   else if (drillWeeks(b, hatch) > worth(weeks, hatch.span)) { const top = STATS.slice().sort((x, y) => b.stats[y] - b.stats[x])[0]; out.push(`Its stats are too high for its age and generation. The highest is ${STAT_INFO[top][0]}, at ${b.stats[top]}.`); }
-  if (b.composure > hatch.composure + (first ? 0 : 24) + 4 * b.taught + 1.5 * Math.ceil(bouts / 3) + 5 * (b.age + 1) + 1) out.push('It is calmer than its training allows.');
+  if (b.composure > hatch.composure + (first ? 0 : 24) + 4 * b.taught + 1.5 * Math.min(bouts, Math.floor(b.age / 4) + 1) + 5 * (b.age + 1) + 1) out.push('It is calmer than its training allows.');
   if (first && !b.taught && !bouts && b.w.some((v, i) => Math.abs(v - hatch.w[i]) > .03)) out.push('It fights in a way that nobody taught it.');
   return out;
 }

@@ -1,0 +1,22 @@
+/* How tournaments look, in the game and on the tournament page. Goes with js/cup-view.js. */
+:root{--night:#3b2748}
+.sheet .btn.alt{background:#fff}
+.sheet{background:var(--paper);border-top:14px solid var(--manila);border-radius:14px;padding:18px;display:grid;gap:14px}
+.pic{width:64px;height:64px;border-radius:9px;background:#bfe3ea;display:block}
+/* bracket: columns side by side, or stacked on a phone */
+.bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(225px,1fr);gap:16px;overflow-x:auto;padding:2px 2px 10px}
+.round{display:grid;grid-template-rows:auto 1fr;gap:10px}.round h3{color:#fff}.round>div{display:flex;flex-direction:column;justify-content:space-around;gap:10px}
+.match{background:var(--paper);border-radius:11px;padding:7px;display:grid;gap:4px}.match.next{outline:4px solid var(--manila)}.match.bye{opacity:.72}
+.side{display:grid;grid-template-columns:36px 1fr auto;gap:9px;align-items:center;border-radius:8px;padding:3px 8px 3px 3px;font-weight:600;min-height:42px;line-height:1.15}
+.side span{overflow-wrap:anywhere}.side .pic{width:36px;height:36px;border-radius:7px}.side small{display:block;font-weight:400;font-size:13px;color:var(--soft)}.side.drew{background:#f3e6c0}.side.won{background:#dcefe9;font-weight:800}.side.lost{color:var(--soft)}.side.lost .pic{filter:grayscale(1);opacity:.6}.side i{font:400 19px "Titan One",sans-serif}
+.match .replay{justify-self:start;font-size:14px;font-weight:800;text-decoration:underline;padding:6px 8px;min-height:40px}.blank{width:36px;height:36px;border-radius:7px;background:#eadfc4}
+.champ{display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center}.champ .pic{width:130px;height:130px}.champ h2{font-size:clamp(28px,5vw,44px)}
+/* leagues */
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px}.tables .sheet{align-content:start}.tables table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.tables th{font-size:13px;font-weight:600;color:var(--soft);text-align:right;padding:2px 5px}.tables th:first-child{text-align:left;padding-left:3px}.tables td{text-align:right;padding:3px 5px;border-top:1px solid var(--line);font-weight:600}.tables td:first-child{padding-left:3px;width:99%}
+.who{display:grid;grid-template-columns:auto 36px 1fr;gap:9px;align-items:center;text-align:left;line-height:1.15}.place{min-width:2.1ch;text-align:right}.who span{overflow-wrap:anywhere}.who .pic{width:36px;height:36px;border-radius:7px}.who small{display:block;font-weight:400;font-size:13px;color:var(--soft)}.through td{background:#dcefe9;font-weight:800}
+.note{color:#fff;font-size:14px;max-width:80ch}.part{color:#fff;margin-top:6px}.bracket.league .round>div{justify-content:flex-start}
+.side.me span,.tables .me .who span{text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:3px;text-underline-offset:3px}.side.me small,.me .who small{display:inline-block}
+/* the game's cup screen */
+#cup{position:fixed;inset:0;z-index:6;overflow:auto;background:var(--night);overscroll-behavior:contain}#cup>div{width:min(1240px,100%);margin:0 auto;padding:22px max(2vw,14px) 60px;display:grid;gap:18px}
+@media(max-width:700px){.bracket{grid-auto-flow:row;grid-auto-columns:auto;overflow:visible}.champ{grid-template-columns:84px 1fr}.champ .pic{width:84px;height:84px}.sheet .row .btn{flex:1 1 auto}}

@@ -5,7 +5,8 @@
 
 // Raise this whenever a change could alter how a bout plays out. Creature files carry it, so a
 // tournament can refuse to mix creatures and results from different rules.
-const RULES = '0.3.0';
+const RULES = '0.4.0';
+const FILES_FROM = ['0.3.0', RULES]; // rules versions whose creature files can still enter a tournament
 
 /* ---------- small helpers ---------- */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -257,7 +258,7 @@ function newBeast({ fam, sub = fam, strain, seed, name, file }) {
     stats, fatigue: 0, stress: 0, bond: 35, composure: sub === fam ? 22 : 15, // pure beasts know their own mind
     age: 0, left: span, span,
     w: innate(t, r, .75), techs: [2, r() < .5 ? 4 : 0, 3].sort((a, b) => a - b).filter((v, i, a) => a.indexOf(v) === i),
-    likes: pick(['scraps', 'mix', 'feast'], r), wins: 0, losses: 0, cups: 0, parents: null, taught: 0 };
+    likes: pick(['scraps', 'mix', 'feast'], r), wins: 0, losses: 0, draws: 0, cups: 0, parents: null, taught: 0 };
 }
 // Subtypes a pairing can produce, given the lead's type.
 const mergeSubs = (a, b) => [...new Set([b.fam, subOf(b), subOf(a), a.fam])];
@@ -357,11 +358,20 @@ function rival(rank, seed, used = []) {
   const n = Math.min(8, 3 + rank), all = techCount(b); while (b.techs.length < n) { const t = Math.floor(r() * all); if (!b.techs.includes(t)) b.techs.push(t); } b.techs.sort((x, y) => x - y);
   return b;
 }
-function makeCup(rank, exam, seed) { const used = []; return { rank, exam, foes: [0, 1, 2].map(i => rival(rank, (seed * 101 + i * 7717 + rank * 13) >>> 0, used)) }; }
+// Exams are three set bouts. Open cups take turns between four formats, sized so that nobody fights more than three times.
+const CUPS = {
+  robin: { name: 'Round robin', text: 'Four creatures, and everyone meets everyone. The table decides.', foes: 3 },
+  knockout: { name: 'Knockout', text: 'Eight creatures. Lose once and you are out.', foes: 7 },
+  groups: { name: 'Groups and a final', text: 'Two groups of three. The winner of each group goes to the final.', foes: 5 },
+  swiss: { name: 'Swiss', text: 'Eight creatures, three rounds, and nobody is knocked out. Winners meet winners, and the table decides.', foes: 7 },
+};
+const cupFormat = w => w % 8 === 0 ? null : Object.keys(CUPS)[Math.floor(w / 8) % 4];
+function makeCup(rank, exam, seed, format = null) { const used = []; return { rank, exam, format, foes: Array.from({ length: format ? CUPS[format].foes : 3 }, (_, i) => i).map(i => rival(rank, (seed * 101 + i * 7717 + rank * 13) >>> 0, used)) }; }
 const PRIZE = [350, 550, 850, 1300, 2000, 3500];
 
 /* ---------- the bout ---------- */
 const BAND_AT = [14, 34, 56], WALL = 50, TOUCH = 7, DT = 1 / 30, BOUT = 60;
+const DRAW = 2; // in place of a winner (0 or 1): time ran out with both on the same percentage of health
 const bandOf = gap => gap < BAND_AT[0] ? 0 : gap < BAND_AT[1] ? 1 : gap < BAND_AT[2] ? 2 : 3;
 class Bout {
   constructor(a, b, { control = 'none', rand = Math.random } = {}) {
@@ -437,7 +447,7 @@ class Bout {
       if (f.act === 1) f.x = clamp(f.x + away * v * .8, -WALL, WALL);
       if (f.act === 0) { if (this.gap > TOUCH + v) f.x -= away * v; else if (f.charge >= 8 && !o.wind) { f.charge -= 8; o.x = clamp(o.x - away * 13, -WALL, WALL); f.stun = .35; this.events.push({ e: 'shove', i: f.i }); } }
     }
-    if (this.t >= BOUT) { const [a, b] = this.f.map(f => f.hp / f.max); this.end(a >= b ? 0 : 1, 'time'); }
+    if (this.t >= BOUT) { const [a, b] = this.f.map(f => Math.round(f.hp / f.max * 100)); this.end(a === b ? DRAW : a > b ? 0 : 1, 'time'); }
   }
   run() { while (!this.over) this.step(); return this.over; }
 }
@@ -456,8 +466,8 @@ function review(b, m, verdict, instead) { // 'good', 'bad', or a better idea
 const cupWeek = w => w % 4 === 0, examWeek = w => w % 8 === 0;
 const newGame = () => ({ v: 1, seq: 0, at: 0, week: 1, cash: 900, beast: null, archive: [], items: { gel: 1, tune: 1 }, itemUsed: false, best: 0, champion: 0, seen: {}, cupSeed: Math.floor(Math.random() * 1e6), log: [] });
 
-const api = { RULES, NA, CELLS, equip, clamp, rngFrom, pick, STATS, STAT_INFO, RANKS, CONTROL, CONTROL_TEXT, FAMILIES, FAM_KEYS, ANY_FAM, TAG_TEXT, techOf, techCount, loadout, spotOf, GROWTH, THEMES, THEME_KEYS, SUB_KEYS, ANY_SUB, subOf, subName, isPure, kindName, grade, gradeLetter, growthMul, mergeSubs, STRAINS, NATURES, ACTIONS, ACTION_TEXT, BANDS, CHARGES,
+const api = { RULES, FILES_FROM, NA, CELLS, equip, clamp, rngFrom, pick, STATS, STAT_INFO, RANKS, CONTROL, CONTROL_TEXT, FAMILIES, FAM_KEYS, ANY_FAM, TAG_TEXT, techOf, techCount, loadout, spotOf, GROWTH, THEMES, THEME_KEYS, SUB_KEYS, ANY_SUB, subOf, subName, isPure, kindName, grade, gradeLetter, growthMul, mergeSubs, STRAINS, NATURES, ACTIONS, ACTION_TEXT, BANDS, CHARGES,
   cellOf, cellParts, odds, teach, temperature, LESSONS, applyLesson, isCreatureFile, readBytes, newBeast, merge, DRILLS, FOODS, ITEMS, LOAD, stage, wear, wearIndex, slackChance, drillPreview, passWeek, tire,
-  doDrill, doRest, doLesson, endSpar, doStudy, canStudy, feed, learnFromDemo, STYLES, rival, makeCup, PRIZE, Bout, moments, review, cupWeek, examWeek, newGame, BOUT, WALL, bandOf, DT };
+  doDrill, doRest, doLesson, endSpar, doStudy, canStudy, feed, learnFromDemo, STYLES, rival, makeCup, CUPS, cupFormat, PRIZE, Bout, moments, review, cupWeek, examWeek, newGame, BOUT, DRAW, WALL, bandOf, DT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KB = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,23 +1,13 @@
-/* Sits on top of the game's own stylesheet, which the release step copies to shared/. */
-body{background:#3b2748;overflow:auto}body[data-view=fight]{overflow:hidden}
+/* The page itself. Buttons, bouts, brackets and tables come from the game's style.css and cup.css, copied to shared/. */
+body{background:var(--night);overflow:auto}body[data-view=fight]{overflow:hidden}
 #stage{visibility:hidden}[data-view=fight] #stage{visibility:visible}[data-view=fight] #sheet{display:none}
 #sheet{width:min(1240px,100%);margin:0 auto;padding:22px max(2vw,14px) 60px;display:grid;gap:20px}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
 h1{font-size:clamp(32px,6vw,58px);color:var(--manila);-webkit-text-stroke:clamp(6px,1vw,10px) var(--ink);paint-order:stroke fill}
 header a{color:#fff;font-weight:800;padding:12px 0}main{display:grid;gap:18px}
-.sheet{background:var(--paper);border-top:14px solid var(--manila);border-radius:14px;padding:18px;display:grid;gap:14px}
-.sheet .btn.alt{background:#fff}.settings{display:grid;grid-template-columns:2fr 1fr;gap:12px}.settings label{display:grid;gap:4px}
+.settings{display:grid;grid-template-columns:2fr 1.4fr 1fr;gap:12px}.settings label{display:grid;gap:4px}
 .entrants{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px}
 .entrant{display:grid;grid-template-columns:64px 1fr auto;gap:11px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:11px;padding:8px}
-.pic{width:64px;height:64px;border-radius:9px;background:#bfe3ea;display:block}.entrant b,.side span{overflow-wrap:anywhere}
-.x{min-width:44px;min-height:44px;font-weight:800;border-radius:9px;color:var(--red)}.x:hover{background:#ffdcd0}
+.entrant b{overflow-wrap:anywhere}.x{min-width:44px;min-height:44px;font-weight:800;border-radius:9px;color:var(--red)}.x:hover{background:#ffdcd0}
 .turned{background:#ffdcd0;border-radius:11px;padding:12px 14px;display:grid;gap:6px}.turned li{margin:0 0 4px}.turned ul{margin:0;padding-left:20px}
-/* bracket: columns side by side, or stacked on a phone */
-.bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(225px,1fr);gap:16px;overflow-x:auto;padding:2px 2px 10px}
-.round{display:grid;grid-template-rows:auto 1fr;gap:10px}.round h3{color:#fff}.round>div{display:flex;flex-direction:column;justify-content:space-around;gap:10px}
-.match{background:var(--paper);border-radius:11px;padding:7px;display:grid;gap:4px}.match.next{outline:4px solid var(--manila)}.match.bye{opacity:.72}
-.side{display:grid;grid-template-columns:36px 1fr auto;gap:9px;align-items:center;border-radius:8px;padding:3px 8px 3px 3px;font-weight:600;min-height:42px;line-height:1.15}
-.side .pic{width:36px;height:36px;border-radius:7px}.side small{display:block;font-weight:400;font-size:13px;color:var(--soft)}.side.won{background:#dcefe9;font-weight:800}.side.lost{color:var(--soft)}.side.lost .pic{filter:grayscale(1);opacity:.6}.side i{font:400 19px "Titan One",sans-serif}
-.match .replay{justify-self:start;font-size:14px;font-weight:800;text-decoration:underline;padding:6px 8px;min-height:40px}.blank{width:36px;height:36px;border-radius:7px;background:#eadfc4}
-.champ{display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center}.champ .pic{width:130px;height:130px}.champ h2{font-size:clamp(28px,5vw,44px)}
-@media(max-width:700px){.settings{grid-template-columns:1fr}.bracket{grid-auto-flow:row;grid-auto-columns:auto;overflow:visible}.champ{grid-template-columns:84px 1fr}.champ .pic{width:84px;height:84px}.row .btn{flex:1 1 auto}}
+@media(max-width:700px){.settings{grid-template-columns:1fr}}

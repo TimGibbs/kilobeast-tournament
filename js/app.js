@@ -1,54 +1,54 @@
 // The tournament page: collecting creature files, showing the bracket and playing bouts back in the arena.
-// Rules live in rules/, the knockout in cup.js, and the creatures and arena in shared/.
+// Rules live in rules/, the formats and tables with them in cup.js, and the creatures and arena in shared/.
 {
 const K = KB, $ = id => document.getElementById(id), body = document.body, KEY = 'kilobeast-tournament-1';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // T: name, games per match, beasts entered, turned away, and once drawn: seed, cup (all results) and shown (how many matches are out)
-const blank = () => ({ name: '', games: 1, beasts: [], turned: [], cup: null, shown: 0, guest: false, rules: K.RULES });
+const blank = () => ({ name: '', format: 'knockout', games: 1, beasts: [], turned: [], cup: null, shown: 0, guest: false, rules: K.RULES });
 let T = blank(), canWatch = false, busy = false;
 
 /* ---------- small parts ---------- */
 let toastT; const toast = m => { $('toast').textContent = m; $('toast').className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').className = '', 3200); };
 let modalDone = null; const ask = html => new Promise(res => { modalDone = v => { modalDone = null; $('modal').hidden = true; res(v); }; $('card').innerHTML = html; $('modal').hidden = false; $('card').querySelector('[data-ok]').focus({ preventScroll: true }); });
-const pic = b => { let src = ''; if (canWatch) try { src = Stage.portrait(b); } catch { } return src ? `<img class="pic" alt="" src="${src}">` : '<span class="pic"></span>'; };
-const keeper = b => b.keeper ? `kept by ${esc(b.keeper)}` : '', plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-function store() { try { localStorage.setItem(KEY, JSON.stringify({ name: T.name, games: T.games, cards: T.beasts.map(b => K.toCard(b)), seed: T.seed, official: T.cup && T.cup.official, shown: T.shown, guest: T.guest, rules: T.rules })); } catch { } }
+const { pic, keeper } = CupView;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function store() { try { localStorage.setItem(KEY, JSON.stringify({ name: T.name, format: T.format, games: T.games, cards: T.beasts.map(b => K.toCard(b)), seed: T.seed, official: T.cup && T.cup.official, margins: T.cup && T.cup.margins, shown: T.shown, guest: T.guest, rules: T.rules })); } catch { } }
 function restore() {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY)); if (!v) return; const t = Object.assign(blank(), { name: String(v.name), games: v.games, beasts: v.cards.map(K.fromCard) });
-    if (v.official) Object.assign(t, Cup.fromRecord({ k: 1, z: v.rules, n: v.name, g: v.games, s: v.seed, c: v.cards, r: v.official }), { guest: v.guest, shown: v.shown }), t.cup = Cup.playCup(t);
-    else if (v.rules !== K.RULES) return; T = t;
+    const v = JSON.parse(localStorage.getItem(KEY)); if (!v) return; const t = Object.assign(blank(), { name: String(v.name), format: Cup.FORMATS[v.format] ? v.format : 'knockout', games: v.games, beasts: v.cards.map(K.fromCard) });
+    if (v.official) Object.assign(t, Cup.fromRecord({ k: 1, z: v.rules, n: v.name, f: v.format, g: v.games, s: v.seed, c: v.cards, r: v.official, d: v.margins || undefined }), { guest: v.guest, shown: v.shown }), t.cup = Cup.playCup(t);
+    else if (!K.FILES_FROM.includes(v.rules)) return; T = t;
   } catch { }
 }
 
 /* ---------- pages ---------- */
 function draw() { $('main').innerHTML = T.cup ? bracketPage() : setupPage(); body.dataset.view = T.cup ? 'bracket' : 'setup'; }
 function setupPage() {
-  const n = T.beasts.length;
+  const n = T.beasts.length, F = Cup.FORMATS[T.format], fits = f => n >= f.min && n <= f.max, limits = f => n < f.min ? `needs ${f.min} or more` : `takes up to ${f.max}`;
   return `<section class="sheet"><h2>Who is entering?</h2><p>Ask everyone for their creature file. They can save one from the Beast page in Kilobeast. Add between 2 and ${Cup.MAX}. The files stay on this device.</p>
     <div class="row"><button class="btn" data-do="pick">Add creature files</button>${n ? '' : '<button class="btn alt" data-do="pick">Open a results file</button>'}</div>
     ${T.turned.length ? `<div class="turned" role="alert"><b>Turned away</b><ul>${T.turned.map(t => `<li><b>${esc(t.who)}.</b> ${esc(t.why)}</li>`).join('')}</ul></div>` : ''}
     ${n ? `<h3>${plural(n, 'creature')} entered</h3><div class="entrants">${T.beasts.map((b, i) => `<div class="entrant">${pic(b)}<div><b>${esc(b.name)}</b><p class="fine">${K.kindName(b)}, rank ${K.RANKS[b.rank]}${b.keeper ? ', ' + keeper(b) : ''}</p></div><button class="x" data-do="drop:${i}" aria-label="Remove ${esc(b.name)}">Remove</button></div>`).join('')}</div>` : ''}</section>
     ${n ? `<section class="sheet"><h2>Set it up</h2><div class="settings"><label class="fine">Tournament name<input type="text" id="nameIn" maxlength="40" value="${esc(T.name)}" placeholder="The Friday cup" autocomplete="off"></label>
+    <label class="fine">Format<select id="formatIn">${Object.entries(Cup.FORMATS).map(([k, f]) => `<option value="${k}" ${T.format === k ? 'selected' : ''}>${f.name}${fits(f) ? '' : ` (${limits(f)})`}</option>`).join('')}</select></label>
     <label class="fine">Each match is<select id="gamesIn">${[[1, 'One bout'], [3, 'Best of three'], [5, 'Best of five']].map(([g, t]) => `<option value="${g}" ${T.games === g ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
-    <p class="fine">It is a knockout with a random draw. Creatures fight on their own, and everyone arrives rested.</p><div class="row"><button class="btn" data-do="start" ${n < 2 ? 'disabled' : ''}>Draw the bracket</button>${n < 2 ? '<span class="fine">Add one more creature first.</span>' : ''}</div></section>` : ''}`;
+    <p><b>${F.name}.</b> ${F.text}${fits(F) ? ` ${plan(n)}` : ` It ${limits(F)}${n < F.min ? ` creatures, and you have ${n}` : `, and you have ${n}`}.`}</p><p class="fine">The draw is random. Creatures fight on their own, and everyone arrives rested.</p><div class="row"><button class="btn" data-do="start" ${fits(F) ? '' : 'disabled'}>Make the draw</button></div></section>` : ''}`;
+}
+const PLAY_OFF = 'If creatures finish level for a place that matters, there is a play-off.';
+function plan(n) {
+  const m = plural(Cup.matchCount(T.format, n), 'match').replace('matchs', 'matches'); if (T.format === 'swiss') return `${Cup.swissRounds(n)} rounds, ${m}. ${PLAY_OFF}`; if (T.format !== 'groups') return `That is ${m}.${T.format === 'robin' ? ' ' + PLAY_OFF : ''}`;
+  const s = Cup.groupSizes(n), lo = Math.min(...s), hi = Math.max(...s); return `${s.length} groups of ${lo === hi ? lo : `${lo} or ${hi}`}, and ${m} in all. ${PLAY_OFF}`;
 }
 function bracketPage() {
-  const { rounds, matches, champion } = T.cup, done = T.shown >= matches.length, next = matches[T.shown], total = rounds.length;
-  const side = (m, i, out) => { // a place stays blank until the match that fills it has been shown
-    if (i === null) return ''; const b = T.beasts[i], won = out && m.winner === i; return `<div class="side ${out ? won ? 'won' : 'lost' : ''}">${pic(b)}<span>${esc(b.name)}${b.keeper ? `<small>${keeper(b)}</small>` : ''}</span>${out ? `<i>${T.games > 1 ? m.score[m.a === i ? 0 : 1] : won ? 'Won' : ''}</i>` : ''}</div>`; };
-  const empty = '<div class="side"><span class="blank"></span><span class="fine">To be decided</span></div>', known = (r, k) => { const f = rounds[r - 1][k]; return f.bye || f.no < T.shown; };
-  const card = (m, r, k) => {
-    if (m.bye) return `<div class="match bye">${side(m, m.a, false)}<p class="fine">Goes straight through</p></div>`;
-    const out = m.no < T.shown, a = !r || known(r, k * 2), b = !r || known(r, k * 2 + 1); return `<div class="match ${m === next ? 'next' : ''}">${a ? side(m, m.a, out) : empty}${b ? side(m, m.b, out) : empty}${out && canWatch ? `<button class="replay" data-do="replay:${m.no}" aria-label="Watch ${esc(T.beasts[m.a].name)} against ${esc(T.beasts[m.b].name)} again">Watch again</button>` : ''}</div>`; };
+  const { rounds, matches, champion } = T.cup, done = T.shown >= matches.length, next = matches[T.shown], left = next ? rounds[next.round].list.filter(m => !m.bye && m.no >= T.shown).length : 0;
   const C = T.beasts[champion], [a, b] = next ? [T.beasts[next.a], T.beasts[next.b]] : [];
-  return `<section class="sheet">${done ? `<div class="champ">${pic(C)}<div><p>${esc(T.name || 'The tournament')} is won by</p><h2>${esc(C.name)}</h2><p>${K.kindName(C)}${C.keeper ? ', ' + keeper(C) : ''}</p></div></div>`
-    : `<h2>${esc(T.name || 'The tournament')}</h2><p>Next, in ${(next.round < total - 3 ? '' : 'the ') + Cup.roundName(next.round, total).toLowerCase()}: <b>${esc(a.name)}</b> against <b>${esc(b.name)}</b>.</p>`}
+  return `<section class="sheet">${done ? `${CupView.winner(C, `${esc(T.name || 'The tournament')} is won by`)}`
+    : `<h2>${esc(T.name || 'The tournament')}</h2><p>Next, in ${CupView.where(T.cup, next)}: <b>${esc(a.name)}</b> against <b>${esc(b.name)}</b>. Match ${T.shown + 1} of ${CupView.total(T.cup, T.shown)}.</p>`}
     ${T.rules !== K.RULES ? '<p class="tip warn">This was played under older rules. The results stand, but bouts you watch may go differently.</p>' : ''}
-    <div class="row">${done ? '' : `${canWatch ? '<button class="btn" data-do="watch">Watch the next match</button>' : ''}<button class="btn alt" data-do="reveal">Just show the result</button><button class="btn alt" data-do="all">Show every result</button>`}
+    <div class="row">${done ? '' : `${canWatch ? '<button class="btn" data-do="watch">Watch the next match</button>' : ''}<button class="btn alt" data-do="reveal">Just show the result</button>${left > 1 ? '<button class="btn alt" data-do="round">Show the rest of this round</button>' : ''}<button class="btn alt" data-do="all">Show every result</button>`}
     <button class="btn ${done && !T.guest ? '' : 'alt'}" data-do="save">Save the results file</button><button class="btn alt" data-do="leave">${T.guest ? 'Close' : 'Start another'}</button></div>
     <p class="fine">${T.guest ? 'These are the results the host saved. You can watch every bout here.' : 'Send the results file to everyone who entered. They can open it on this page and watch the same bouts, without seeing the results first.'}</p>${canWatch ? '' : '<p class="fine">This browser has 3D graphics turned off, so bouts cannot be shown. Results still work.</p>'}</section>
-    <div class="bracket" tabindex="0" aria-label="Bracket">${rounds.map((r, i) => `<section class="round"><h3>${Cup.roundName(i, total)}</h3><div>${r.map((m, k) => card(m, i, k)).join('')}</div></section>`).join('')}</div>`;
+    ${CupView.board({ cup: T.cup, beasts: T.beasts, shown: T.shown, games: T.games, replay: canWatch })}`;
 }
 
 /* ---------- files ---------- */
@@ -63,7 +63,7 @@ async function addFiles(files) {
         if (kind === 'tournament') { if (files.length > 1 || T.beasts.length) { no('This is a results file. Open it by itself, with no creatures entered.'); continue; } const r = Cup.fromRecord(value); T = Object.assign(blank(), r, { guest: true }); T.cup = Cup.playCup(T); store(); draw(); scrollTo(0, 0); return; }
         if (T.cup) { no('The draw is already made. Start another tournament to add creatures.'); continue; }
         const { beast: b, rules } = await K.openCreature(bytes); who = `${b.name} (${f.name})`;
-        if (rules !== K.RULES) { no(`It was saved under rules ${rules}, and this tournament uses ${K.RULES}. Ask its keeper to save the file again.`); continue; }
+        if (!K.FILES_FROM.includes(rules)) { no(`It was saved under rules ${rules}, and this tournament uses ${K.RULES}. Ask its keeper to save the file again.`); continue; }
         const wrong = K.checkBeast(b); if (wrong.length) { no(wrong.join(' ')); continue; }
         const card = JSON.stringify(K.toCard(b)); if (T.beasts.some(o => JSON.stringify(K.toCard(o)) === card)) { no('It is already entered.'); continue; }
         if (T.beasts.length >= Cup.MAX) { no(`The tournament is full at ${Cup.MAX}.`); continue; }
@@ -75,7 +75,7 @@ async function addFiles(files) {
   } finally { busy = false; }
 }
 async function saveResults() {
-  try { const url = URL.createObjectURL(new Blob([await K.seal('tournament', Cup.toRecord({ ...T, official: T.cup.official }))], { type: 'application/octet-stream' })), a = document.createElement('a'); a.href = url; a.download = K.fileNameFor(T.name || 'Kilobeast tournament', '.kilocup'); body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); toast(`Saved ${a.download}.`); } catch (e) { toast(e.message); }
+  try { const url = URL.createObjectURL(new Blob([await K.seal('tournament', Cup.toRecord({ ...T, official: T.cup.official, margins: T.cup.margins }))], { type: 'application/octet-stream' })), a = document.createElement('a'); a.href = url; a.download = K.fileNameFor(T.name || 'Kilobeast tournament', '.kilocup'); body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); toast(`Saved ${a.download}.`); } catch (e) { toast(e.message); }
 }
 
 /* ---------- watching a bout ---------- */
@@ -86,7 +86,7 @@ function drawControls() { $('controls').innerHTML = `<div class="under">${[1, 2,
 function floatText(i, t, cls) { const [x, y] = Stage.screenOf(i), b = document.createElement('b'); b.textContent = t; b.className = cls || ''; b.style.left = x + (Math.random() - .5) * 30 + 'px'; b.style.top = y + 'px'; $('floaters').append(b); setTimeout(() => b.remove(), 1000); }
 function watchGame(m, g) {
   return new Promise(res => {
-    show = Cup.boutOf(T.beasts, m, g); acc = -1.2; onEnd = res; body.dataset.view = 'fight'; $('fight').hidden = false; $('feed').textContent = m.games.length > 1 ? `Bout ${g + 1} of the match` : Cup.roundName(m.round, T.cup.rounds.length);
+    show = Cup.boutOf(T.beasts, m, g); acc = -1.2; onEnd = res; body.dataset.view = 'fight'; $('fight').hidden = false; $('feed').textContent = T.games > 1 || g ? `Bout ${g + 1} of the match` : T.cup.rounds[m.round].name;
     Stage.paused = false; Stage.setBeast(show.left); Stage.startBout(show.bout, show.right, Math.min(5, m.round)); Stage.tick(0); Stage.snapCam(); drawBars(); drawControls();
   });
 }
@@ -94,14 +94,14 @@ function stepShow(dt) {
   if (!show) return; const o = show.bout; if (!o.over) { acc += dt * (acc < 0 ? 1 : speed); let n = 0; while (acc >= K.DT && !o.over && n++ < 12) { acc -= K.DT; o.step(); } }
   for (const e of o.events.splice(0)) { Stage.boutEvent(e);
     if (e.e === 'wind') $('feed').textContent = `${o.f[e.i].m.name}: ${e.t.name}`; if (e.e === 'miss') floatText(1 - e.i, 'Miss', 'soft'); if (e.e === 'hit') setTimeout(() => { if (show && show.bout === o) floatText(1 - e.i, e.d + (e.crit ? '!' : ''), e.crit ? 'crit' : e.covered ? 'soft' : ''); }, e.t.band ? 170 : 80);
-    if (e.e === 'end') { $('feed').textContent = `${e.how === 'KO' ? 'Knockout' : "Time's up"}. ${o.f[e.w].m.name} wins.`; setTimeout(() => { if (!show || show.bout !== o) return; show = null; Stage.endBout(); Stage.paused = true; $('fight').hidden = true; $('floaters').innerHTML = ''; onEnd(); }, 2300); } }
+    if (e.e === 'end') { $('feed').textContent = `${e.how === 'KO' ? 'Knockout' : "Time's up"}. ${e.w === K.DRAW ? 'It is a draw' : `${o.f[e.w].m.name} wins`}.`; setTimeout(() => { if (!show || show.bout !== o) return; show = null; Stage.endBout(); Stage.paused = true; $('fight').hidden = true; $('floaters').innerHTML = ''; onEnd(); }, 2300); } }
   uiT += dt; if (uiT > .1) { uiT = 0; drawBars(); }
 }
 async function watchMatch(m) {
   if (busy) return; busy = true; const score = [0, 0], names = [T.beasts[m.a].name, T.beasts[m.b].name].map(esc);
   for (let g = 0; g < m.games.length; g++) {
-    await watchGame(m, g); const r = m.games[g]; score[r.w]++; const last = g === m.games.length - 1;
-    const v = await ask(`<h2>${names[r.w]} ${last && m.games.length > 1 ? 'wins the match' : 'wins'}</h2>${T.games > 1 ? `<p>${names[0]} ${score[0]}, ${names[1]} ${score[1]}.</p>` : ''}${r.differs ? '<p>This device scored that bout differently. The host\'s result is the one that counts.</p>' : ''}<div class="row"><button class="btn" data-ok="1">${last ? 'Back to the bracket' : 'Next bout'}</button>${last ? '' : '<button class="btn alt" data-ok="">Skip to the end of the match</button>'}</div>`); if (!v) break;
+    await watchGame(m, g); const r = m.games[g]; if (r.w !== K.DRAW) score[r.w]++; const last = g === m.games.length - 1, whole = last && m.games.length > 1, who = whole ? m.winner === null ? null : +(m.winner === m.b) : r.w === K.DRAW ? null : r.w;
+    const v = await ask(`<h2>${who === null ? whole ? 'The match is drawn' : 'A draw' : `${names[who]} ${whole ? 'wins the match' : 'wins'}`}</h2>${!last && g + 1 >= T.games ? '<p>This match needs a winner, so they go again.</p>' : ''}${T.games > 1 ? `<p>${names[0]} ${score[0]}, ${names[1]} ${score[1]}.</p>` : ''}${r.differs ? '<p>This device scored that bout differently. The host\'s result is the one that counts.</p>' : ''}<div class="row"><button class="btn" data-ok="1">${last ? 'Back to the tournament' : 'Next bout'}</button>${last ? '' : '<button class="btn alt" data-ok="">Skip to the end of the match</button>'}</div>`); if (!v) break;
   }
   if (m.no === T.shown) T.shown++; store(); draw(); busy = false;
 }
@@ -109,12 +109,12 @@ async function watchMatch(m) {
 /* ---------- input ---------- */
 const DO = {
   pick() { $('filePick').value = ''; $('filePick').click(); }, drop(i) { T.beasts.splice(+i, 1); store(); draw(); },
-  start() { if (T.beasts.length < 2) return; T.seed = crypto.getRandomValues(new Uint32Array(1))[0]; T.turned = []; T.rules = K.RULES; delete T.official; T.shown = 0; T.cup = Cup.playCup(T); store(); draw(); scrollTo(0, 0); },
-  watch: () => watchMatch(T.cup.matches[T.shown]), replay: n => watchMatch(T.cup.matches[+n]), reveal() { T.shown++; store(); draw(); }, all() { T.shown = T.cup.matches.length; store(); draw(); }, save: saveResults,
+  start() { const f = Cup.FORMATS[T.format], n = T.beasts.length; if (n < f.min || n > f.max) return; T.seed = crypto.getRandomValues(new Uint32Array(1))[0]; T.turned = []; T.rules = K.RULES; delete T.official; delete T.margins; T.shown = 0; T.cup = Cup.playCup(T); store(); draw(); scrollTo(0, 0); },
+  watch: () => watchMatch(T.cup.matches[T.shown]), replay: n => watchMatch(T.cup.matches[+n]), reveal() { T.shown++; store(); draw(); }, round() { T.shown = Math.max(...T.cup.rounds[T.cup.matches[T.shown].round].list.filter(m => !m.bye).map(m => m.no)) + 1; store(); draw(); }, all() { T.shown = T.cup.matches.length; store(); draw(); }, save: saveResults,
   async leave() {
     if (T.guest) { T = blank(); store(); return draw(); }
-    const v = await ask('<h2>Start another tournament?</h2><p>This bracket closes. Save the results file first if you want to keep it.</p><div class="row"><button class="btn" data-ok="same">Same creatures, new draw</button><button class="btn alt" data-ok="new">Start empty</button><button class="btn alt" data-ok="">Go back</button></div>');
-    if (!v) return; T = v === 'same' ? Object.assign(blank(), { name: T.name, games: T.games, beasts: T.beasts }) : blank(); store(); draw();
+    const v = await ask('<h2>Start another tournament?</h2><p>This one closes. Save the results file first if you want to keep it.</p><div class="row"><button class="btn" data-ok="same">Same creatures, new draw</button><button class="btn alt" data-ok="new">Start empty</button><button class="btn alt" data-ok="">Go back</button></div>');
+    if (!v) return; T = v === 'same' ? Object.assign(blank(), { name: T.name, format: T.format, games: T.games, beasts: T.beasts }) : blank(); store(); draw();
   },
 };
 addEventListener('click', e => {
@@ -122,7 +122,7 @@ addEventListener('click', e => {
   if (d.sp !== undefined && show) { if (d.sp !== '0') speed = +d.sp; else if (!show.bout.over) { show.bout.run(); show.bout.events = show.bout.events.slice(-1); drawBars(); } return drawControls(); }
   if (d.do) { const [f, a] = d.do.split(':'); DO[f](a); }
 });
-addEventListener('input', e => { if (e.target.id === 'nameIn') { T.name = e.target.value; store(); } }); addEventListener('change', e => { if (e.target.id === 'gamesIn') { T.games = +e.target.value; store(); } if (e.target.id === 'filePick') addFiles([...e.target.files]); });
+addEventListener('input', e => { if (e.target.id === 'nameIn') { T.name = e.target.value; store(); } }); addEventListener('change', e => { if (e.target.id === 'formatIn') { T.format = e.target.value; store(); draw(); $('formatIn').focus(); } if (e.target.id === 'gamesIn') { T.games = +e.target.value; store(); } if (e.target.id === 'filePick') addFiles([...e.target.files]); });
 let drag = 0; const over = on => body.classList.toggle('dragging', on); addEventListener('dragenter', e => { e.preventDefault(); drag++; over(true); }); addEventListener('dragleave', () => { if (--drag <= 0) over(false); }); addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); drag = 0; over(false); addFiles([...e.dataTransfer.files]); });
 
