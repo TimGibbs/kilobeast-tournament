@@ -91,27 +91,37 @@ function mergeChoice(s, a, b, k) {
 // Notes a subtype the keeper had not had before. Says whether that was news.
 function learnTheme(s, b) { const t = ANY_THEME.find(k => k === subOf(b)); if (!t || knows(s, t))
     return false; s.themes = [...(s.themes || []), t]; return true; }
-const LEVELS = [{ cost: 600, rank: rank('E') }, { cost: 1800, rank: rank('C') }, { cost: 4500, rank: rank('A') }];
+const LEVELS = [{ cost: 1200, rank: rank('D') }, { cost: 3600, rank: rank('C') }, { cost: 9000, rank: rank('A') }];
 const SIZES = ['', 'Small', 'Medium', 'Large', 'Huge'], FIRST_ROOM = 2; // a new barn has room for anything up to medium
 const BUILDINGS = {
-    barn: { name: 'Bigger barn', text: 'The barn has room for small and medium creatures.', does: n => `Room for ${SIZES[FIRST_ROOM + n].toLowerCase()} creatures`, levels: [{ cost: 800, rank: rank('E') }, { cost: 2500, rank: rank('C') }] },
+    barn: { name: 'Bigger barn', text: 'The barn has room for small and medium creatures.', does: n => `Room for ${SIZES[FIRST_ROOM + n].toLowerCase()} creatures`, levels: [{ cost: 1600, rank: rank('D') }, { cost: 5000, rank: rank('C') }] },
     shed: { name: 'Sleep mode shed', text: 'Somewhere dark and quiet to rest.', does: n => `Rest takes ${6 * n} more off fatigue`, levels: LEVELS },
     yard: { name: 'Crash mats', text: 'Soft landings for hard drills.', does: n => `Light drills tire it ${n} less, heavy drills ${2 * n} less`, levels: LEVELS },
     hall: { name: 'Reading room', text: 'Everything it needs to study at home.', does: n => `Study trips cost ${50 * n} cr less. Lessons and spars tire it ${2 * n} less`, levels: LEVELS },
     pond: { name: 'Screensaver pond', text: 'Nobody can stay cross while watching it.', does: n => `Stress goes down ${n} more every week`, levels: LEVELS },
     nursery: { name: 'Warm nursery', text: 'New creatures hatch on top of a running server.', does: n => `Hatchlings start with ${8 * n} more bond`, levels: LEVELS },
-    frame: { name: 'Climbing frame', text: 'Somewhere high to stand and look down on people.', does: () => trains('frame'), levels: [{ cost: 700, rank: 0 }] },
-    ring: { name: 'Boxing ring', text: 'Four posts and a bell. The bell is mostly for show.', does: () => trains('ring'), levels: [{ cost: 700, rank: 0 }] },
-    pool: { name: 'Deep pool', text: 'Nobody has found the bottom yet.', does: () => trains('pool'), levels: [{ cost: 900, rank: 0 }] },
+    frame: { name: 'Climbing frame', text: 'Somewhere high to stand and look down on people.', does: () => trains('frame'), levels: [{ cost: 1400, rank: rank('D') }] },
+    ring: { name: 'Boxing ring', text: 'Four posts and a bell. The bell is mostly for show.', does: () => trains('ring'), levels: [{ cost: 1400, rank: rank('D') }] },
+    pool: { name: 'Deep pool', text: 'Nobody has found the bottom yet.', does: () => trains('pool'), levels: [{ cost: 1800, rank: rank('D') }] },
 };
 const BUILDING_KEYS = Object.keys(BUILDINGS);
 const usersOf = (k) => Object.keys(FAMILIES).filter(f => FAMILIES[f].needs === k), FACILITIES = BUILDING_KEYS.filter(k => usersOf(k).length);
 const trains = (k) => `Lets ${usersOf(k).map(f => subName(f) + 's').join(' and ')} do drills`;
 const levelOf = (r, k) => clamp(r?.[k] || 0, 0, BUILDINGS[k].levels.length);
 const nextLevel = (s, k) => BUILDINGS[k].levels[levelOf(s.ranch, k)]; // none once it is finished
-const canBuild = (s, k) => { const n = nextLevel(s, k); return !!n && s.best >= n.rank && s.cash >= n.cost; };
+// Nothing can be built until the builder calls, for one month twice a year. They only stop at a ranch that has won a cup
+// or an exam in the last half year, and take one job a visit. The visit is found from the week, so nothing has to be kept but the last job.
+const VISITS = [2, 8], HALF_YEAR = 24;
+const visiting = (week) => VISITS.includes(monthOf(week)), sameVisit = (a, b) => visiting(a) && visiting(b) && Math.abs(a - b) < 4;
+function nextVisit(week) { let w = week + 1; while (!visiting(w) || visiting(w - 1))
+    w++; return { month: MONTHS[monthOf(w)], weeks: w - week }; }
+const inForm = (s) => s.wonAt !== undefined && s.week - s.wonAt <= HALF_YEAR;
+const builder = (s) => !visiting(s.week) ? 'away' : s.builtAt !== undefined && sameVisit(s.builtAt, s.week) ? 'done' : inForm(s) ? 'open' : 'passing';
+// What the builder would do for this keeper now, whether or not they can pay for it.
+const offers = (s) => builder(s) === 'open' ? BUILDING_KEYS.filter(k => { const n = nextLevel(s, k); return !!n && s.best >= n.rank; }) : [];
+const canBuild = (s, k) => offers(s).includes(k) && s.cash >= nextLevel(s, k).cost;
 function build(s, k) { if (!canBuild(s, k))
-    return false; s.cash -= nextLevel(s, k).cost; s.ranch = { ...s.ranch, [k]: levelOf(s.ranch, k) + 1 }; return true; }
+    return false; s.cash -= nextLevel(s, k).cost; s.ranch = { ...s.ranch, [k]: levelOf(s.ranch, k) + 1 }; s.builtAt = s.week; return true; }
 // Whether a creature fits in the barn, and whether it has what it needs for drills. The strain can make it a size bigger or smaller.
 const sizeOf = (b) => clamp(FAMILIES[b.fam].size + (b.strain === 'vast' ? 1 : b.strain === 'tiny' ? -1 : 0), 1, SIZES.length - 1);
 const roomIn = (r) => FIRST_ROOM + levelOf(r, 'barn'), fits = (r, b) => sizeOf(b) <= roomIn(r);
@@ -133,6 +143,8 @@ function catchUp(s) {
     }
     s.won ??= 0;
     s.ranch ??= {};
+    if (s.wonAt === undefined && own(s).some(b => b.cups > 0))
+        s.wonAt = s.week; // when it was is not known, so be kind
     if (!s.themes) { // from before creatures had sizes and needs: whoever they raised still fits, and can still train
         s.themes = [];
         const barn = Math.max(0, ...own(s).map(b => sizeOf(b) - FIRST_ROOM));
@@ -147,4 +159,4 @@ function catchUp(s) {
     s.extras ??= {};
     return s;
 }
-export { MONTHS, monthOf, GOALS, goalFor, isOpen, openEarned, openBy, EXTRAS, EXTRA_KEYS, howToGet, extrasOf, knows, addExtra, rareFinds, rareChance, explore, cupGift, mergeChoice, learnTheme, BUILDINGS, BUILDING_KEYS, FACILITIES, LEVELS, SIZES, FIRST_ROOM, sizeOf, roomIn, fits, missing, levelOf, nextLevel, canBuild, build, loadsAt, studyCost, calm, welcomeHatchling, catchUp };
+export { MONTHS, monthOf, GOALS, goalFor, isOpen, openEarned, openBy, EXTRAS, EXTRA_KEYS, howToGet, extrasOf, knows, addExtra, rareFinds, rareChance, explore, cupGift, mergeChoice, learnTheme, BUILDINGS, BUILDING_KEYS, FACILITIES, LEVELS, SIZES, FIRST_ROOM, sizeOf, roomIn, fits, missing, levelOf, nextLevel, VISITS, HALF_YEAR, visiting, nextVisit, inForm, builder, offers, canBuild, build, loadsAt, studyCost, calm, welcomeHatchling, catchUp };
