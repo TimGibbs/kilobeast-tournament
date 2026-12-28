@@ -1,23 +1,9 @@
+// The kilobeast bodies, built from code: geometry, painted textures and a small animation rig.
+// Every body faces +z and stands on y = 0, roughly 2 units tall.
 import * as KB from '../rules/index.js';
-// three.js comes from its own script tag. When that is blocked T is undefined, and only drawing fails: the tournament page still runs.
-const T = globalThis.THREE, V = (x, y, z) => new T.Vector3(x, y, z);
-/* ---------- paint ---------- */
-function canvasTex(w, h, draw, rep) {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    draw(c.getContext('2d'), w, h);
-    const t = new T.CanvasTexture(c);
-    t.encoding = T.sRGBEncoding;
-    t.anisotropy = 4;
-    if (rep) {
-        t.wrapS = t.wrapT = T.RepeatWrapping;
-        t.repeat.set(rep[0], rep[1]);
-    }
-    return t;
-}
-const hsl = (h, s, l) => new T.Color().setHSL(((h % 360) + 360) % 360 / 360, s, l);
-const css = (c) => '#' + c.getHexString();
+import { T, V, canvasTex, hsl, css, mix, M, hide, ground, coatTex, plain, withCut, put, grp, BALL, CUBE, cyl, rbox, tube, lathe, flat, DBL } from './shapes.js';
+import { blendOf, reshape, limbs, isShared } from './blend.js';
+/* ---------- colours ---------- */
 const FAMILY_HUE = { dogear: 28, pixmoth: 312, subwoof: 258, reeltail: 158, brackrab: 8, zipodillo: 204, tabulisk: 46, daemote: 186, kilokoo: 78, polygoat: 142, fontelope: 336, hyperlynx: 222, loadstool: 352, inboxer: 32, cachalot: 208 };
 const THEME_PAINT = { scifi: [200, .16, .7, [176, 1, .5], .9], spooky: [268, .3, .3, [88, .85, .55], .7], knight: [216, .1, .55, [354, .75, .46], 0], frost: [198, .55, .74, [222, .75, .6], .25], volcanic: [12, .22, .2, [22, 1, .52], 1], pirate: [352, .58, .36, [44, .85, .54], 0],
     clockwork: [28, .42, .44, [44, .7, .58], .1], overgrown: [104, .4, .36, [328, .75, .66], .1], arcade: [262, .5, .24, [56, 1, .55], .9], candy: [340, .8, .78, [172, .7, .5], .1], gilded: [44, .8, .52, [350, .75, .42], .1], gooey: [96, .8, .5, [286, .7, .6], .35], halloween: [26, .9, .5, [274, .6, .5], .2] };
@@ -69,121 +55,25 @@ function palette(b) {
         Object.assign(p, { main: hsl(h, .9, .46), dark: hsl(h + 180, .8, .24), light: hsl(h + 120, .95, .62), accent: hsl(h + 60, 1, .55), glow: .16 });
     return p;
 }
-const mix = (a, b, t) => a.clone().lerp(b, t);
-function M(color, o = {}) {
-    color = color.clone().convertSRGBToLinear();
-    if (o.emissive)
-        o = Object.assign({}, o, { emissive: o.emissive.clone().convertSRGBToLinear() });
-    return new T.MeshStandardMaterial(Object.assign({ color, roughness: .72, metalness: 0 }, o));
-}
-// soft dappled hide: gives plain shapes a painted look
-function hide(base, spot, seed, kind) {
-    const r = KB.rngFrom(seed);
-    return canvasTex(256, 256, (g, w, h) => {
-        g.fillStyle = css(base);
-        g.fillRect(0, 0, w, h);
-        const n = kind === 'fur' ? 1500 : 44;
-        for (let i = 0; i < n; i++) {
-            const x = r() * w, y = r() * h;
-            g.globalAlpha = kind === 'fur' ? .2 : .5;
-            g.fillStyle = g.strokeStyle = css(r() < .7 ? spot : mix(base, new T.Color(1, 1, 1), .35));
-            if (kind === 'fur') {
-                g.lineWidth = 1.5;
-                g.beginPath();
-                g.moveTo(x, y);
-                g.lineTo(x + (r() - .5) * 6, y + 7 + r() * 9);
-                g.stroke();
-            }
-            else {
-                g.beginPath();
-                g.ellipse(x, y, 4 + r() * 13, 3 + r() * 9, r() * 3, 0, 7);
-                g.fill();
-            }
-        }
-        g.globalAlpha = .35;
-        const s = g.createLinearGradient(0, 0, 0, h);
-        s.addColorStop(0, 'rgba(255,255,255,.5)');
-        s.addColorStop(.5, 'rgba(255,255,255,0)');
-        s.addColorStop(1, 'rgba(0,0,30,.6)');
-        g.fillStyle = s;
-        g.fillRect(0, 0, w, h);
-    });
-}
-/* ---------- shapes ---------- */
-function put(parent, geo, mat, x = 0, y = 0, z = 0, s, r) {
-    const m = new T.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    if (s)
-        Array.isArray(s) ? m.scale.set(...s) : m.scale.setScalar(s);
-    if (r)
-        m.rotation.set(...r);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    parent.add(m);
-    return m;
-}
-const grp = (parent, x = 0, y = 0, z = 0) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); return g; };
-const BALL = T && new T.SphereGeometry(1, 28, 20), CUBE = T && new T.BoxGeometry(1, 1, 1);
-const cyl = (a, b, h, n = 20) => new T.CylinderGeometry(a, b, h, n);
-// box with softened edges
-function rbox(w, h, d, r = .08) {
-    const s = new T.Shape(), x = w / 2 - r, y = h / 2 - r;
-    s.absarc(x, y, r, 0, Math.PI / 2, false);
-    s.absarc(-x, y, r, Math.PI / 2, Math.PI, false);
-    s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5, false);
-    s.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2, false);
-    const g = new T.ExtrudeGeometry(s, { depth: Math.max(.01, d - r * 1.4), bevelEnabled: true, bevelThickness: r * .7, bevelSize: r * .5, bevelSegments: 2, curveSegments: 4 });
-    g.center();
-    const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv; // project the texture once onto each face
-    for (let i = 0; i < P.count; i++) {
-        const nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i)), a = nx > ny && nx > nz ? P.getZ(i) / d : P.getX(i) / w, c = ny >= nx && ny > nz ? P.getZ(i) / d : P.getY(i) / h;
-        U.setXY(i, a * .94 + .5, c * .94 + .5);
-    }
-    return g;
-}
-// tapered tube through points
-function tube(pts, rad, seg = 18, n = 10) {
-    const c = new T.CatmullRomCurve3(pts), fr = c.computeFrenetFrames(seg, false), P = [], U = [], I = [];
-    for (let i = 0; i <= seg; i++) {
-        const t = i / seg, p = c.getPointAt(t), f = t * (rad.length - 1), k = Math.min(rad.length - 2, Math.floor(f)), r = rad[k] + (rad[k + 1] - rad[k]) * (f - k);
-        for (let j = 0; j <= n; j++) {
-            const a = j / n * Math.PI * 2, q = p.clone().addScaledVector(fr.normals[i], Math.cos(a) * r).addScaledVector(fr.binormals[i], Math.sin(a) * r);
-            P.push(q.x, q.y, q.z);
-            U.push(j / n, t * 2);
-        }
-    }
-    for (let i = 0; i < seg; i++)
-        for (let j = 0; j < n; j++) {
-            const a = i * (n + 1) + j, b = a + n + 1;
-            I.push(a, a + 1, b, b, a + 1, b + 1);
-        }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
-    g.setAttribute('uv', new T.Float32BufferAttribute(U, 2));
-    g.setIndex(I);
-    g.computeVertexNormals();
-    return g;
-}
-function lathe(prof, n = 28) { return new T.LatheGeometry(new T.CatmullRomCurve3(prof.map(p => V(p[0], p[1], 0))).getPoints(26).map(p => new T.Vector2(Math.max(0, p.x), p.y)), n); }
-function flat(points, depth = .05) { const s = new T.Shape(); points.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); return new T.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: .015, bevelSize: .015, bevelSegments: 1 }); }
-const DBL = T && { side: T.DoubleSide };
 function eyes(rig, head, x, y, z, r, p, o = {}) {
-    const white = M(o.white || new T.Color(0xffffff), { roughness: .2, emissive: o.white || new T.Color(0xffffff), emissiveIntensity: .22 }), black = M(o.iris || p.ink, { roughness: .15 }), pup = M(new T.Color(0x08080e), { roughness: .1 }), shine = new T.MeshBasicMaterial({ color: 0xffffff });
-    for (const s of [-1, 1]) {
-        const e = grp(head, x * s, y, z);
-        e.rotation.y = s * (o.turn ?? .25);
-        e.rotation.x = o.pitch || 0;
-        e.scale.setScalar(r);
-        put(e, BALL, white, 0, 0, 0, [1, 1.12, .7]);
-        put(e, BALL, black, -s * .12, -.04, .46, [.62, .74, .32]);
-        put(e, BALL, pup, -s * .12, -.04, .62, [.36, .46, .22]);
-        put(e, BALL, shine, .14, .3, .84, .15).castShadow = false;
-        if (o.brow !== false) {
-            const b = put(e, rbox(1.9, .42, .5, .14), M(p.dark), 0, 1.12, .36);
-            b.rotation.z = s * (o.brow || .22);
+    withCut({}, p, () => {
+        const white = M(o.white || new T.Color(0xffffff), { roughness: .2, emissive: o.white || new T.Color(0xffffff), emissiveIntensity: .22 }), black = M(o.iris || p.ink, { roughness: .15 }), pup = M(new T.Color(0x08080e), { roughness: .1 }), shine = new T.MeshBasicMaterial({ color: 0xffffff });
+        for (const s of [-1, 1]) {
+            const e = grp(head, x * s, y, z);
+            e.rotation.y = s * (o.turn ?? .25);
+            e.rotation.x = o.pitch || 0;
+            e.scale.setScalar(r);
+            put(e, BALL, white, 0, 0, 0, [1, 1.12, .7]);
+            put(e, BALL, black, -s * .12, -.04, .46, [.62, .74, .32]);
+            put(e, BALL, pup, -s * .12, -.04, .62, [.36, .46, .22]);
+            put(e, BALL, shine, .14, .3, .84, .15).castShadow = false;
+            if (o.brow !== false) {
+                const b = put(e, rbox(1.9, .42, .5, .14), M(p.dark), 0, 1.12, .36);
+                b.rotation.z = s * (o.brow || .22);
+            }
+            rig.eyes.push(e);
         }
-        rig.eyes.push(e);
-    }
+    });
 }
 function leg(rig, parent, x, y, z, len, r, mat, footMat, foot = 1.35) {
     const g = grp(parent, x, y, z);
@@ -194,9 +84,7 @@ function leg(rig, parent, x, y, z, len, r, mat, footMat, foot = 1.35) {
 }
 const BUILD = {
     dogear(rig, p, b) {
-        const page = canvasTex(256, 256, (g, w, h) => {
-            g.fillStyle = css(p.paper);
-            g.fillRect(0, 0, w, h);
+        const page = coatTex(p.paper, p.light, b.seed, (g, w, h) => {
             g.strokeStyle = css(mix(p.main, p.paper, .35));
             g.lineWidth = 3;
             for (let y = 18; y < h; y += 26) {
@@ -218,7 +106,7 @@ const BUILD = {
                 }
             }
         });
-        const paper = M(new T.Color(0xffffff), { map: page, flatShading: true, roughness: .9, ...DBL }), fold = M(p.main, { flatShading: true, ...DBL }), dark = M(p.dark, { flatShading: true, ...DBL });
+        const paper = M(new T.Color(0xffffff), { map: page, flatShading: true, roughness: .9, ...DBL }), fold = plain(p.main, p.dark, b.seed, { flatShading: true, ...DBL }), dark = M(p.dark, { flatShading: true, ...DBL });
         const B = rig.body = grp(rig.root, 0, .95, 0);
         const torso = put(B, cyl(.36, .6, 1.35, 6), paper, 0, .02, -.1, null, [Math.PI / 2 - .12, Math.PI / 6, 0]);
         torso.scale.x = .95;
@@ -491,7 +379,7 @@ const BUILD = {
         }
     },
     tabulisk(rig, p, b) {
-        const r = KB.rngFrom(b.seed), cell = (c, txt) => M(new T.Color(0xffffff), { roughness: .75, map: canvasTex(96, 96, (g, w, h) => { g.fillStyle = css(c); g.fillRect(0, 0, w, h); g.strokeStyle = css(mix(c, p.ink, .45)); g.lineWidth = 5; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = css(mix(c, p.ink, .75)); g.font = '700 34px monospace'; g.textAlign = 'right'; g.fillText(txt, w - 12, 60); }) });
+        const r = KB.rngFrom(b.seed), cell = (c, txt) => M(new T.Color(0xffffff), { roughness: .75, map: canvasTex(96, 96, (g, w, h) => { ground(g, w, h, c, mix(c, p.dark, .4), b.seed); g.strokeStyle = css(mix(c, p.ink, .45)); g.lineWidth = 5; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = css(mix(c, p.ink, .75)); g.font = '700 34px monospace'; g.textAlign = 'right'; g.fillText(txt, w - 12, 60); }) });
         const mats = Array.from({ length: 9 }, (_, i) => cell([p.main, p.light, p.paper, p.main, p.light][i % 5], '' + Math.floor(r() * 99))), head = cell(p.dark, ''), acc = M(p.accent, { emissive: p.accent, emissiveIntensity: .35 }), box = rbox(.44, .44, .44, .05);
         const B = rig.body = grp(rig.root, 0, 1.12, 0);
         let k = 0;
@@ -645,7 +533,7 @@ BUILD.kilokoo = (rig, p, b) => {
 };
 // Built from as few triangles as it can get away with, with its wireframe showing.
 BUILD.polygoat = (rig, p, b) => {
-    const r = KB.rngFrom(b.seed), facet = (c) => M(c, { flatShading: true, roughness: .8 }), wool = [p.main, mix(p.main, p.light, .35), mix(p.main, p.dark, .3)].map(facet), pale = facet(p.light), dark = facet(p.dark), horn = facet(p.paper), wire = new T.LineBasicMaterial({ color: p.accent.clone().convertSRGBToLinear() });
+    const r = KB.rngFrom(b.seed), facet = (c) => M(c, { flatShading: true, roughness: .8 }), wool = [p.main, mix(p.main, p.light, .35), mix(p.main, p.dark, .3)].map(c => plain(c, mix(c, p.dark, .5), b.seed, { flatShading: true, roughness: .8 })), pale = facet(p.light), dark = facet(p.dark), horn = facet(p.paper), wire = new T.LineBasicMaterial({ color: p.accent.clone().convertSRGBToLinear() });
     const edges = (m) => { const l = new T.LineSegments(new T.EdgesGeometry(m.geometry, 1), wire); l.scale.setScalar(1.012); m.add(l); return m; };
     const lump = (g, size, mat, x, y, z, s = [1, 1, 1]) => edges(put(g, new T.IcosahedronGeometry(size, 0), mat, x, y, z, s, [r() * .4, r() * 6, 0]));
     const B = rig.body = grp(rig.root, 0, 1.05, 0);
@@ -685,18 +573,18 @@ BUILD.polygoat = (rig, p, b) => {
 };
 // Ink and paper on long legs. Its antlers are a letter, and which one depends on the file.
 BUILD.fontelope = (rig, p, b) => {
-    const letters = canvasTex(256, 256, (g, w, h) => { const r = KB.rngFrom(b.seed); g.fillStyle = css(p.paper); g.fillRect(0, 0, w, h); g.fillStyle = css(p.main); for (let i = 0; i < 46; i++) {
+    const letters = coatTex(p.paper, p.light, b.seed, (g, w, h) => { const r = KB.rngFrom(b.seed); g.fillStyle = css(p.main); for (let i = 0; i < 46; i++) {
         g.globalAlpha = .35 + r() * .55;
         g.font = `${r() < .5 ? 'italic ' : ''}700 ${16 + Math.floor(r() * 26)}px Georgia, serif`;
         g.fillText('aegkqrsy&RQ'[Math.floor(r() * 11)], r() * w, r() * h);
     } });
-    const coat = M(new T.Color(0xffffff), { map: letters, roughness: .85 }), plain = M(p.paper, { roughness: .85 }), ink = M(p.ink, { roughness: .35 }), main = M(p.main, { roughness: .6 }), acc = M(p.accent, { roughness: .35, emissive: p.accent, emissiveIntensity: .2 });
+    const coat = M(new T.Color(0xffffff), { map: letters, roughness: .85 }), blank = plain(p.paper, p.light, b.seed, { roughness: .85 }), ink = M(p.ink, { roughness: .35 }), main = plain(p.main, p.dark, b.seed, { roughness: .6 }), acc = M(p.accent, { roughness: .35, emissive: p.accent, emissiveIntensity: .2 });
     const B = rig.body = grp(rig.root, 0, 1.02, 0);
     put(B, lathe([[0, -.78], [.3, -.7], [.4, -.35], [.33, .1], [.42, .5], [0, .74]]), coat, 0, 0, -.02, [.92, 1, 1.02], [Math.PI / 2, 0, 0]);
     put(B, BALL, main, 0, .24, -.12, [.33, .2, .6]);
     for (const [x, z] of [[-.23, .44], [.23, .44], [-.23, -.5], [.23, -.5]]) {
         const g = grp(B, x, -.14, z);
-        put(g, tube([V(0, .1, 0), V(0, -.28, z > 0 ? .03 : -.07), V(0, -.75, 0)], [.17, .085, .06], 12, 10), plain);
+        put(g, tube([V(0, .1, 0), V(0, -.28, z > 0 ? .03 : -.07), V(0, -.75, 0)], [.17, .085, .06], 12, 10), blank);
         put(g, tube([V(0, -.4, z > 0 ? .02 : -.04), V(0, -.75, 0)], [.08, .068], 5, 10), ink);
         put(g, rbox(.26, .07, .3, .03), ink, 0, -.82, .03);
         rig.legs.push(g);
@@ -704,14 +592,14 @@ BUILD.fontelope = (rig, p, b) => {
     const H = rig.head = grp(B, 0, .7, .64);
     put(H, tube([V(0, -.72, -.32), V(0, -.4, -.12), V(0, -.06, -.06)], [.32, .2, .17], 14, 14), coat);
     put(H, tube([V(0, -.62, -.02), V(0, -.38, .06), V(0, -.14, .08)], [.17, .1, .06], 10, 10), main);
-    put(H, BALL, plain, 0, .06, 0, [.27, .27, .32]);
-    put(H, lathe([[0, -.3], [.12, -.26], [.17, 0], [.22, .26], [0, .34]], 18), plain, 0, -.02, .3, [1, 1, .9], [-Math.PI / 2 + .22, 0, 0]);
+    put(H, BALL, blank, 0, .06, 0, [.27, .27, .32]);
+    put(H, lathe([[0, -.3], [.12, -.26], [.17, 0], [.22, .26], [0, .34]], 18), blank, 0, -.02, .3, [1, 1, .9], [-Math.PI / 2 + .22, 0, 0]);
     put(H, BALL, ink, 0, -.05, .58, [.1, .075, .07]);
     put(H, rbox(.12, .04, .5, .02), main, 0, .16, .28, 1, [.32, 0, 0]);
     eyes(rig, H, .19, .1, .17, .12, p, { turn: .75, iris: p.main, brow: false });
     for (const s of [-1, 1]) {
         const e = grp(H, s * .22, .16, -.1);
-        put(e, BALL, plain, s * .2, .04, 0, [.24, .09, .05], [0, 0, s * .35]);
+        put(e, BALL, blank, s * .2, .04, 0, [.24, .09, .05], [0, 0, s * .35]);
         put(e, BALL, main, s * .2, .04, .03, [.17, .05, .035], [0, 0, s * .35]);
         rig.ears.push(e);
     }
@@ -730,7 +618,7 @@ BUILD.fontelope = (rig, p, b) => {
     const q = grp(B, 0, .22, -.74);
     q.rotation.x = -.35;
     rig.tail.push(q);
-    put(q, tube([V(0, 0, 0), V(0, .04, -.16), V(0, -.06, -.34)], [.07, .06, .03], 8, 8), plain);
+    put(q, tube([V(0, 0, 0), V(0, .04, -.16), V(0, -.06, -.34)], [.07, .06, .03], 8, 8), blank);
     put(q, BALL, ink, 0, -.1, -.38, [.07, .12, .07]);
 };
 // A lynx that trails its own chain.
@@ -774,7 +662,7 @@ BUILD.hyperlynx = (rig, p, b) => {
 };
 // A mushroom that waits. The ring over its cap is never finished.
 BUILD.loadstool = (rig, p, b) => {
-    const r = KB.rngFrom(b.seed), stem = M(new T.Color(0xffffff), { map: hide(p.paper, p.light, b.seed), roughness: .95 }), cap = M(p.main, { roughness: .45 }), gill = M(p.light, { roughness: 1 }), spot = M(p.paper, { roughness: .8 }), dark = M(p.dark);
+    const r = KB.rngFrom(b.seed), stem = M(new T.Color(0xffffff), { map: hide(p.paper, p.light, b.seed), roughness: .95 }), cap = plain(p.main, p.dark, b.seed, { roughness: .45 }), gill = M(p.light, { roughness: 1 }), spot = M(p.paper, { roughness: .8 }), dark = M(p.dark);
     const B = rig.body = grp(rig.root, 0, .72, 0);
     put(B, lathe([[0, -.5], [.44, -.46], [.52, -.2], [.4, .2], [.33, .55], [0, .6]]), stem, 0, 0, 0);
     put(B, new T.TorusGeometry(.42, .07, 8, 28), gill, 0, .16, 0, [1, 1, .6], [Math.PI / 2, 0, 0]);
@@ -803,7 +691,7 @@ BUILD.loadstool = (rig, p, b) => {
 };
 // A boxer, in the box it came in.
 BUILD.inboxer = (rig, p, b) => {
-    const card = canvasTex(256, 256, (g, w, h) => { const c = mix(p.main, new T.Color(0xc79a62), .5); g.fillStyle = css(c); g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(70,40,10,.12)'; for (let y = 0; y < h; y += 9)
+    const c = mix(p.main, new T.Color(0xc79a62), .5), card = coatTex(c, mix(c, p.dark, .4), b.seed, (g, w, h) => { g.fillStyle = 'rgba(70,40,10,.12)'; for (let y = 0; y < h; y += 9)
         g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(w * .43, 0, w * .14, h); g.strokeStyle = css(p.ink); g.lineWidth = 6; g.strokeRect(24, 150, 74, 52); g.beginPath(); g.moveTo(24, 150); g.lineTo(61, 182); g.lineTo(98, 150); g.stroke(); });
     const box = M(new T.Color(0xffffff), { map: card, roughness: .95, ...DBL }), fur = M(new T.Color(0xffffff), { map: hide(mix(p.main, p.dark, .35), p.dark, b.seed, 'fur'), roughness: .95 }), pale = M(p.paper, { roughness: .9 }), dark = M(p.dark), glove = M(p.accent, { roughness: .3 }), white = M(new T.Color(0xfffaf0));
     const B = rig.body = grp(rig.root, 0, 1.0, 0);
@@ -888,7 +776,7 @@ BUILD.cachalot = (rig, p, b) => {
    Head tops and backs sit in different places on each body: [x, y, z, size] and [x, y, z, size, how far it faces backwards]. */
 const TOP = { dogear: [0, .46, .02, .8], pixmoth: [0, .34, 0, .82], subwoof: [0, .33, 0, 1], reeltail: [0, .36, .02, .8], brackrab: [0, .27, -.38, 1.05], zipodillo: [0, .42, 0, .72], tabulisk: [0, .43, .02, 1.05], daemote: [0, .47, 0, .95], kilokoo: [0, .4, -.04, .8], polygoat: [0, .36, -.1, .82], fontelope: [0, .3, -.08, .68], hyperlynx: [0, .34, -.06, .8], loadstool: [0, .72, 0, .8], inboxer: [0, .34, -.04, .85], cachalot: [0, .62, .22, .95] };
 const BACK = { dogear: [0, .5, -.35, .8, 0], pixmoth: [0, -.05, -.34, .7, 1], subwoof: [0, .66, -.3, 1, 0], reeltail: [0, .3, -.36, .85, .75], brackrab: [0, .46, -.32, .85, .5], zipodillo: [0, .7, -.42, .8, .35], tabulisk: [0, .42, -.5, 1, 1], daemote: [0, .12, -.46, .85, 1], kilokoo: [0, .18, -.5, .75, .8], polygoat: [0, .6, -.3, .95, 0], fontelope: [0, .42, -.4, .75, 0], hyperlynx: [0, .42, -.3, .75, 0], loadstool: [0, .1, -.42, .7, 1], inboxer: [0, .1, -.5, .85, 1], cachalot: [0, .56, -.5, .85, .12] };
-function dress(rig, p, b) {
+function dress(rig, p, b, wide) {
     const sub = KB.subOf(b);
     if (sub === b.fam)
         return;
@@ -896,9 +784,12 @@ function dress(rig, p, b) {
     const H = grp(b.fam === 'brackrab' ? rig.body : rig.head, hx, hy, hz), K = grp(rig.body, bx, by, bz);
     H.scale.setScalar(hs);
     K.scale.setScalar(bs);
+    K.position.multiply(wide);
+    if (b.fam === 'brackrab')
+        H.position.multiply(wide);
     K.rotation.x = -up * Math.PI / 2; // in K, +y points out of the back
     const main = M(p.main), dark = M(p.dark), light = M(p.light), acc = M(p.accent, { roughness: .35, emissive: p.accent, emissiveIntensity: .15 + (p.shine || 0) * .7 }), metal = M(new T.Color(0xc3c9d4), { metalness: .7, roughness: .28 }), brass = M(new T.Color(0xe3b75a), { metalness: .75, roughness: .3 }), black = M(new T.Color(0x17161d), { roughness: .5 }), white = M(new T.Color(0xfffaf0));
-    const sway = rig.sway = [], flicker = rig.flicker = [];
+    const sway = rig.sway ||= [], flicker = rig.flicker ||= [];
     const wear = {
         dogear() {
             for (const s of [-1, 1]) {
@@ -1377,8 +1268,9 @@ const isMesh = (o) => o.isMesh;
 function build(b) {
     const root = new T.Group(), rig = { root, legs: [], arms: [], wings: [], tail: [], ears: [], eyes: [], cells: [], hover: 0, t: (b.seed % 100) / 10, act: 'idle', at: 0, blink: 2, beast: b, flash: 0 }; // the rest is filled in below, and by the body's builder
     const p = rig.pal = palette(b);
-    BUILD[b.fam](rig, p, b);
-    dress(rig, p, b);
+    withCut(blendOf(b, p), p, () => BUILD[b.fam](rig, p, b));
+    limbs(rig, p, b);
+    dress(rig, p, b, reshape(rig, b));
     const size = { tiny: .8, vast: 1.18 }[b.strain] || 1;
     rig.size = size * (.97 + (b.seed % 13) / 200);
     root.scale.setScalar(rig.size);
@@ -1585,10 +1477,10 @@ function dispose(rig) { rig.root.parent && rig.root.parent.remove(rig.root); rig
     o.geometry.dispose();
     o.material.dispose();
 } if (isMesh(o)) {
-    if (o.geometry !== BALL && o.geometry !== CUBE)
+    if (!isShared(o.geometry))
         o.geometry.dispose();
-    if (o.material.map)
-        o.material.map.dispose();
+    o.material.map?.dispose();
+    o.material.emissiveMap?.dispose();
     o.material.dispose();
 } }); }
 export { T, build, animate, setAct, dispose, canvasTex, put, grp, rbox, tube, BALL, CUBE, cyl, M, hsl };
