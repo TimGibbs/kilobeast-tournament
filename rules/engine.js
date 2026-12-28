@@ -5,7 +5,7 @@
 
 // Raise this whenever a change could alter how a bout plays out. Creature files carry it, so a
 // tournament can refuse to mix creatures and results from different rules.
-const RULES = '0.2.0';
+const RULES = '0.3.0';
 
 /* ---------- small helpers ---------- */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -70,15 +70,21 @@ const FAMILIES = {
     base: [78, 90, 100, 82, 108, 74], temper: { band: 2, aggro: .8, patience: -.2, guard: -.1, big: .1 }, charge: 8.1,
     techs: [['Fork',0,'q','F',''],['Kill Signal',0,'b','F','sharp'],['Hot Swap',1,'q','L',''],['Overclock Jab',1,'b','F',''],
       ['Spam',2,'q','L',''],['Segfault',2,'b','L','pierce'],['Poll',3,'q','L','drain'],['Blue Screen',3,'b','L','']] },
+  // Hidden: no ordinary file, stray or rival is ever one. It only hatches from another creature's saved file.
+  kilokoo: { name: 'Kilokoo', hidden: true, from: "other creatures' files", blurb: "A cuckoo that moved into somebody else's file. It acts as if it was always there.",
+    base: [74, 92, 98, 86, 104, 66], temper: { band: 1, aggro: .6, patience: .1, guard: -.1, big: .4 }, charge: 7.6,
+    techs: [['Peck',0,'q','F','sharp'],['Nest Shove',0,'b','F','knock'],['Copycat',1,'q','L','drain'],['Overwrite',1,'b','L','pierce'],
+      ['False Call',2,'q','L',''],['Empty Nest',2,'b','L',''],['On the Hour',3,'q','F',''],['Last Save',3,'b','L','drain']] },
 };
-const FAM_KEYS = Object.keys(FAMILIES);
+// FAM_KEYS are the types that ordinary files hold. ANY_FAM adds the hidden one, for checking and merging.
+const ANY_FAM = Object.keys(FAMILIES), FAM_KEYS = ANY_FAM.filter(k => !FAMILIES[k].hidden);
 const TAG_TEXT = { sharp: 'often critical', knock: 'knocks back', drain: 'drains charge', pierce: 'ignores cover', '': '' };
 /* ---------- subtypes: another creature, or a theme ----------
    A beast has a type (its family) and a subtype. When they match it is a pure beast.
    Grades run 1 (E) to 5 (A) per stat, in STATS order, and always add up to 18. */
 const GROWTH = { dogear: [3, 2, 4, 3, 4, 2], pixmoth: [2, 1, 5, 3, 5, 2], subwoof: [4, 5, 2, 2, 2, 3], reeltail: [3, 4, 3, 3, 3, 2],
-  brackrab: [2, 4, 3, 5, 1, 3], zipodillo: [5, 3, 1, 2, 2, 5], tabulisk: [3, 2, 4, 4, 1, 4], daemote: [2, 3, 4, 2, 5, 2] };
-const SIGNATURE = { dogear: [4, 6, 5], pixmoth: [6, 0, 5], subwoof: [2, 1, 5], reeltail: [0, 4, 7], brackrab: [0, 2, 3], zipodillo: [2, 5, 7], tabulisk: [6, 1, 4], daemote: [2, 4, 5] };
+  brackrab: [2, 4, 3, 5, 1, 3], zipodillo: [5, 3, 1, 2, 2, 5], tabulisk: [3, 2, 4, 4, 1, 4], daemote: [2, 3, 4, 2, 5, 2], kilokoo: [1, 4, 4, 3, 4, 2] };
+const SIGNATURE = { dogear: [4, 6, 5], pixmoth: [6, 0, 5], subwoof: [2, 1, 5], reeltail: [0, 4, 7], brackrab: [0, 2, 3], zipodillo: [2, 5, 7], tabulisk: [6, 1, 4], daemote: [2, 4, 5], kilokoo: [2, 1, 3] };
 const THEMES = {
   scifi: { name: 'Sci-fi', blurb: 'Runs on something that has not been invented yet.', grow: [2, 1, 5, 5, 3, 2], temper: { band: 3, aggro: .5, patience: .4, guard: 0, big: .3 },
     techs: [['Ray Blip', 3, 'q', 'L', 'sharp'], ['Tractor Beam', 2, 'b', 'L', 'drain'], ['Warp Punch', 0, 'b', 'F', 'pierce']] },
@@ -93,7 +99,7 @@ const THEMES = {
   pirate: { name: 'Pirate', blurb: 'Nobody can prove where it was downloaded from.', grow: [3, 4, 2, 4, 4, 1], temper: { band: 1, aggro: .8, patience: -.3, guard: -.2, big: .2 },
     techs: [['Cutlass Swipe', 1, 'q', 'F', 'sharp'], ['Grapple', 2, 'q', 'F', 'drain'], ['Broadside', 3, 'b', 'F', 'knock']] },
 };
-const THEME_KEYS = Object.keys(THEMES), SUB_KEYS = [...FAM_KEYS, ...THEME_KEYS];
+const THEME_KEYS = Object.keys(THEMES), SUB_KEYS = [...FAM_KEYS, ...THEME_KEYS], ANY_SUB = [...ANY_FAM, ...THEME_KEYS];
 const subOf = b => b.sub || b.fam, isPure = b => subOf(b) === b.fam; // beasts saved before subtypes existed count as pure
 const subName = k => (THEMES[k] || FAMILIES[k]).name;
 const kindName = b => isPure(b) ? 'Pure ' + FAMILIES[b.fam].name : FAMILIES[b.fam].name + ' / ' + subName(subOf(b));
@@ -216,11 +222,16 @@ function familyFor(ext, mime, magic) {
   if (magic && magic[0] === 0x50 && magic[1] === 0x4B) return 'zipodillo';
   return 'daemote';
 }
-function readBytes({ name, size, mime, modified, bytes, now }) {
+// A saved creature's file starts with KILO, a format number and a 1. Its name does not matter.
+const isCreatureFile = b => b.length > 6 && b[0] === 75 && b[1] === 73 && b[2] === 76 && b[3] === 79 && b[5] === 1;
+// host: whoever is saved in the file, when it is a creature file that could be read.
+function readBytes({ name, size, mime, modified, bytes, now, host }) {
   const ext = (/\.([a-z0-9]+)$/i.exec(name) || [, ''])[1].toLowerCase();
   let h = 2166136261 ^ size; const n = new Array(256).fill(0);
   for (const b of bytes) { h = Math.imul(h ^ b, 16777619); n[b]++; }
   h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; h >>>= 0;
+  if (isCreatureFile(bytes)) return host ? { fam: 'kilokoo', sub: host.fam, subWhy: `it moved into a ${FAMILIES[host.fam].name}'s file`, strain: host.strain, strainWhy: 'it copied that from whoever lived there first', seed: h }
+    : { fam: 'kilokoo', sub: SUB_KEYS[h % SUB_KEYS.length], subWhy: '', strain: 'corrupt', seed: h };
   let ent = 0; for (const c of n) if (c) { const p = c / bytes.length; ent -= p * Math.log2(p); }
   const old = modified && now && now - modified > 5 * 365.25 * 864e5;
   const strain = size === 0 ? 'null' : h % 29 === 0 ? 'corrupt' : old ? 'legacy' : size < 4096 ? 'tiny' : size > 50 * 1048576 ? 'vast'
@@ -445,8 +456,8 @@ function review(b, m, verdict, instead) { // 'good', 'bad', or a better idea
 const cupWeek = w => w % 4 === 0, examWeek = w => w % 8 === 0;
 const newGame = () => ({ v: 1, seq: 0, at: 0, week: 1, cash: 900, beast: null, archive: [], items: { gel: 1, tune: 1 }, itemUsed: false, best: 0, champion: 0, seen: {}, cupSeed: Math.floor(Math.random() * 1e6), log: [] });
 
-const api = { RULES, NA, CELLS, equip, clamp, rngFrom, pick, STATS, STAT_INFO, RANKS, CONTROL, CONTROL_TEXT, FAMILIES, FAM_KEYS, TAG_TEXT, techOf, techCount, loadout, spotOf, GROWTH, THEMES, THEME_KEYS, SUB_KEYS, subOf, subName, isPure, kindName, grade, gradeLetter, growthMul, mergeSubs, STRAINS, NATURES, ACTIONS, ACTION_TEXT, BANDS, CHARGES,
-  cellOf, cellParts, odds, teach, temperature, LESSONS, applyLesson, readBytes, newBeast, merge, DRILLS, FOODS, ITEMS, LOAD, stage, wear, wearIndex, slackChance, drillPreview, passWeek, tire,
+const api = { RULES, NA, CELLS, equip, clamp, rngFrom, pick, STATS, STAT_INFO, RANKS, CONTROL, CONTROL_TEXT, FAMILIES, FAM_KEYS, ANY_FAM, TAG_TEXT, techOf, techCount, loadout, spotOf, GROWTH, THEMES, THEME_KEYS, SUB_KEYS, ANY_SUB, subOf, subName, isPure, kindName, grade, gradeLetter, growthMul, mergeSubs, STRAINS, NATURES, ACTIONS, ACTION_TEXT, BANDS, CHARGES,
+  cellOf, cellParts, odds, teach, temperature, LESSONS, applyLesson, isCreatureFile, readBytes, newBeast, merge, DRILLS, FOODS, ITEMS, LOAD, stage, wear, wearIndex, slackChance, drillPreview, passWeek, tire,
   doDrill, doRest, doLesson, endSpar, doStudy, canStudy, feed, learnFromDemo, STYLES, rival, makeCup, PRIZE, Bout, moments, review, cupWeek, examWeek, newGame, BOUT, WALL, bandOf, DT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KB = api;
 })(typeof self !== 'undefined' ? self : this);

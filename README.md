@@ -1,5 +1,12 @@
-# Kilobeast tournament runner
+# Kilobeast tournament
 
-Not built yet. This folder becomes the runner app: it will load creature files, draw up a bracket and play the bouts.
+Host a [Kilobeast](https://about.tgibbs.uk/kilobeast/) tournament in your browser at [about.tgibbs.uk/kilobeast-tournament](https://about.tgibbs.uk/kilobeast-tournament/).
 
-It must not contain its own copy of the battle rules. The release step adds them under `rules/`, with `rules.json` naming their version.
+1. Everyone saves their creature as a `.kilo` file from the Beast page in the game, and sends it to the host.
+2. The host adds the files. Creatures that the rules could not have produced are turned away, with the reason.
+3. The host draws the bracket and plays or watches the bouts.
+4. The host can save a `.kilocup` results file. Anyone can open it on the same page to watch the same bouts.
+
+Nothing is uploaded: the files are read in the browser.
+
+This repo is filled by a release step, so changes made here are overwritten. `rules/` is identical to the copy in the game, and `rules.json` names its version.

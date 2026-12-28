@@ -1,7 +1,8 @@
 {
-  "rules": "0.2.0",
+  "rules": "0.3.0",
   "sha256": {
-    "engine.js": "56459ae8f1a7953779b174390456d21f0d10c01b7cb6ca6d6afd14f19ac35b6c",
-    "creature-file.js": "abbc147270cf89adfc2e41a7ae59673e7450f885756915a082d07689477366d9"
+    "engine.js": "044f90dcb0b0bc6c4f20f92afee9c30fdcb8e172353d0857c03dba2cdcffcb8d",
+    "creature-file.js": "e46872884f5f95b13b9e29bd1c866d8801a8f185590b50f49d846b3118ca3534",
+    "fair-play.js": "8cb0aedf4921cac2a2ec73b7a86bafef06154bbea492d1fbb269e45ebb8caa39"
   }
 }

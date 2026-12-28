@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Kilobeast Tournament</title>
+<meta name="description" content="Host a Kilobeast tournament in your browser. Add everyone's creature files, draw a bracket and watch the bouts.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&family=Figtree:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="shared/style.css"><link rel="stylesheet" href="style.css"></head>
+<body data-view="setup">
+<canvas id="stage" aria-label="The arena"></canvas>
+<div id="floaters" aria-hidden="true"></div>
+
+<div id="sheet">
+  <header><h1>Kilobeast Tournament</h1><a href="../kilobeast/">Play Kilobeast</a></header>
+  <main id="main"></main>
+</div>
+
+<section id="fight" hidden>
+  <div id="bars"></div><div id="feed" aria-live="off"></div><div id="controls"></div>
+</section>
+<div id="modal" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<div id="drop">Drop the creature files here.</div>
+<input type="file" id="filePick" multiple hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="rules/engine.js"></script><script src="rules/creature-file.js"></script><script src="rules/fair-play.js"></script>
+<script src="shared/beasts.js"></script><script src="shared/scene.js"></script><script src="js/cup.js"></script><script src="js/app.js"></script>
+</body></html>
