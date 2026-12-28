@@ -27,7 +27,7 @@ function setupPage() {
   const n = T.beasts.length, F = Cup.FORMATS[T.format], fits = f => n >= f.min && n <= f.max, limits = f => n < f.min ? `needs ${f.min} or more` : `takes up to ${f.max}`;
   return `<section class="sheet"><h2>Who is entering?</h2><p>Ask everyone for their creature file. They can save one from the Beast page in Kilobeast. Add between 2 and ${Cup.MAX}. The files stay on this device.</p>
     <div class="row"><button class="btn" data-do="pick">Add creature files</button>${n ? '' : '<button class="btn alt" data-do="pick">Open a results file</button>'}</div>
-    ${T.turned.length ? `<div class="turned" role="alert"><b>Turned away</b><ul>${T.turned.map(t => `<li><b>${esc(t.who)}.</b> ${esc(t.why)}</li>`).join('')}</ul></div>` : ''}
+    ${T.turned.length ? `<div class="turned" role="alert"><b>Turned away</b><ul>${T.turned.slice(0, 20).map(t => `<li><b>${esc(t.who)}.</b> ${esc(t.why)}</li>`).join('')}${T.turned.length > 20 ? `<li>And ${T.turned.length - 20} more.</li>` : ''}</ul></div>` : ''}
     ${n ? `<h3>${plural(n, 'creature')} entered</h3><div class="entrants">${T.beasts.map((b, i) => `<div class="entrant">${pic(b)}<div><b>${esc(b.name)}</b><p class="fine">${K.kindName(b)}, rank ${K.RANKS[b.rank]}${b.keeper ? ', ' + keeper(b) : ''}</p></div><button class="x" data-do="drop:${i}" aria-label="Remove ${esc(b.name)}">Remove</button></div>`).join('')}</div>` : ''}</section>
     ${n ? `<section class="sheet"><h2>Set it up</h2><div class="settings"><label class="fine">Tournament name<input type="text" id="nameIn" maxlength="40" value="${esc(T.name)}" placeholder="The Friday cup" autocomplete="off"></label>
     <label class="fine">Format<select id="formatIn">${Object.entries(Cup.FORMATS).map(([k, f]) => `<option value="${k}" ${T.format === k ? 'selected' : ''}>${f.name}${fits(f) ? '' : ` (${limits(f)})`}</option>`).join('')}</select></label>
@@ -56,17 +56,17 @@ async function addFiles(files) {
   if (busy || !files.length) return; if (body.dataset.view === 'fight') return; busy = true; const turned = []; let added = 0;
   try {
     for (const f of files) {
-      let who = f.name; const no = why => turned.push({ who, why });
+      let who = K.cleanText(f.name, 60); const no = why => turned.push({ who, why });
       try {
-        if (f.size > 262144) { no('This is not a Kilobeast file.'); continue; }
+        const odd = K.screenFile(f); if (odd) { no(odd); continue; }
+        if (!T.cup && T.beasts.length >= Cup.MAX) { no(`The tournament is full at ${Cup.MAX}.`); continue; }
         const bytes = new Uint8Array(await f.arrayBuffer()), { kind, value } = await K.unseal(bytes);
         if (kind === 'tournament') { if (files.length > 1 || T.beasts.length) { no('This is a results file. Open it by itself, with no creatures entered.'); continue; } const r = Cup.fromRecord(value); T = Object.assign(blank(), r, { guest: true }); T.cup = Cup.playCup(T); store(); draw(); scrollTo(0, 0); return; }
         if (T.cup) { no('The draw is already made. Start another tournament to add creatures.'); continue; }
-        const { beast: b, rules } = await K.openCreature(bytes); who = `${b.name} (${f.name})`;
+        const { beast: b, rules } = await K.openCreature(bytes); who = `${b.name} (${who})`;
         if (!K.FILES_FROM.includes(rules)) { no(`It was saved under rules ${rules}, and this tournament uses ${K.RULES}. Ask its keeper to save the file again.`); continue; }
         const wrong = K.checkBeast(b); if (wrong.length) { no(wrong.join(' ')); continue; }
         const card = JSON.stringify(K.toCard(b)); if (T.beasts.some(o => JSON.stringify(K.toCard(o)) === card)) { no('It is already entered.'); continue; }
-        if (T.beasts.length >= Cup.MAX) { no(`The tournament is full at ${Cup.MAX}.`); continue; }
         T.beasts.push(b); added++;
       } catch (e) { no(e.message); }
     }

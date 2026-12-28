@@ -26,7 +26,25 @@ function fromCard(c) {
    The key has to ship with the game, so this stops casual editing and spots damage. It cannot stop someone
    who reads this source: that is what fair-play.js narrows down, and only a server could close.
    The nonce comes from the contents, so the same creature always makes the same file. */
-const KIND = { creature: 1, tournament: 2 }, FORMAT = 1, MAX_BYTES = 262144;
+const KIND = { creature: 1, tournament: 2 }, FORMAT = 1;
+/* ---------- before a file is opened ----------
+   screenFile looks only at the name and size, which the browser knows without reading anything. It gives the reason to
+   refuse a file, in words for the player, or '' to go ahead. A pass proves nothing: unseal and fair-play.js still decide.
+   The file's MIME type is left out, because browsers mostly guess it from the name.
+   Real creatures are 670 to 952 bytes, and a results file with 64 creatures in it is about 62,000. */
+const LIMITS = { creature: { ending: '.kilo', min: 256, max: 2048 }, tournament: { ending: '.kilocup', min: 256, max: 262144 } };
+const HIDDEN = /[\p{Cc}\p{Bidi_Control}]/u; // characters that can make a name read as something else
+const PROGRAM = /\.(exe|msi|scr|com|bat|cmd|ps1|vbs|js|jar|apk|dmg|pkg|app|sh|html?|svg|lnk)\s*\.[^.]*$/i; // like setup.exe.kilo
+function screenFile({ name, size }, kinds = Object.keys(LIMITS)) {
+  const kind = kinds.find(k => name.toLowerCase().endsWith(LIMITS[k].ending));
+  if (!kind) return `This is not a Kilobeast file. The name should end in ${kinds.map(k => LIMITS[k].ending).join(' or ')}.`;
+  if (HIDDEN.test(name)) return 'Its name has hidden characters in it, which can disguise what a file is.';
+  if (PROGRAM.test(name)) return 'Its name looks like a program or web page in disguise.';
+  if (size < LIMITS[kind].min) return 'It is too small to be a real Kilobeast file. It may be damaged.';
+  if (size > LIMITS[kind].max) return `It is too big to be a real ${LIMITS[kind].ending} file.`;
+  return '';
+}
+
 let keys = null;
 function getKeys() {
   const C = globalThis.crypto && globalThis.crypto.subtle; if (!C) throw Error('Creature files need the secure version of this page. Open it with https at the start of the address.');
@@ -42,7 +60,7 @@ async function unseal(bytes) {
   if (bytes.length < 6 || bytes[0] !== 75 || bytes[1] !== 73 || bytes[2] !== 76 || bytes[3] !== 79) throw Error('This is not a Kilobeast file.');
   if (bytes[4] !== FORMAT) throw Error('This file was made by a newer version of Kilobeast. Reload the page and try again.');
   const kind = Object.keys(KIND).find(k => KIND[k] === bytes[5]), [aes] = await getKeys();
-  try { if (!kind || bytes.length > MAX_BYTES) throw 0; const text = await globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(6, 18), additionalData: bytes.slice(0, 6) }, aes, bytes.slice(18)); return { kind, value: JSON.parse(new TextDecoder().decode(text)) }; }
+  try { if (!kind || bytes.length > LIMITS[kind].max) throw 0; const text = await globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(6, 18), additionalData: bytes.slice(0, 6) }, aes, bytes.slice(18)); return { kind, value: JSON.parse(new TextDecoder().decode(text)) }; }
   catch { throw Error('This file is damaged or has been edited.'); }
 }
 const packCreature = (b, keeper) => seal('creature', toCard(b, keeper));
@@ -53,7 +71,7 @@ async function openCreature(bytes) {
 }
 const fileNameFor = (name, ending) => (name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'creature') + ending;
 
-const api = { toCard, fromCard, seal, unseal, packCreature, openCreature, fileNameFor };
+const api = { cleanText, toCard, fromCard, screenFile, seal, unseal, packCreature, openCreature, fileNameFor };
 Object.assign(KB, api);
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);
