@@ -2,8 +2,8 @@
 // This is the only copy. The game and the runner receive it through scripts/release.ts.
 // Raise this whenever a change could alter how a bout plays out. Creature files carry it, so a
 // tournament can refuse to mix creatures and results from different rules.
-const RULES = '0.4.0';
-const FILES_FROM = ['0.3.0', RULES]; // rules versions whose creature files can still enter a tournament
+const RULES = '0.5.0';
+const FILES_FROM = ['0.3.0', '0.4.0', RULES]; // rules versions whose creature files can still enter a tournament
 /* ---------- small helpers ---------- */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function rngFrom(seed) {
@@ -35,70 +35,70 @@ const CONTROL_TEXT = {
     none: 'Hands off. It fights on what you taught it.',
 };
 /* ---------- families: what kind of file it came out of ---------- */
-// tech rows: [name, band 0-3, quick|big, F|L, tag]
+// tech rows: [name, band 0-3, quick|big, F|L, tag, other bands it works at too]
 const FAMILIES = {
     dogear: { name: 'Dogear', size: 1, from: 'documents and text', blurb: 'A folded-paper fox. Remembers everything it was ever told.',
         base: [88, 72, 104, 96, 98, 72], temper: { band: 1, aggro: .5, patience: .5, guard: .1, big: .2 }, charge: 7.6,
-        techs: [['Paper Cut', 0, 'q', 'F', 'sharp'], ['Hardback Slam', 0, 'b', 'F', 'knock'], ['Margin Note', 1, 'q', 'L', ''], ['Page Turner', 1, 'b', 'F', ''],
-            ['Footnote', 2, 'q', 'L', 'drain'], ['Red Pen', 2, 'b', 'L', 'sharp'], ['Paper Plane', 3, 'q', 'F', ''], ['Final Draft', 3, 'b', 'L', 'pierce']] },
+        techs: [['Paper Cut', 0, 'q', 'F', 'sharp'], ['Hardback Slam', 0, 'b', 'F', 'knock'], ['Margin Note', 1, 'q', 'L', ''], ['Page Turner', 1, 'b', 'F', '', [0]],
+            ['Footnote', 2, 'q', 'L', 'drain'], ['Red Pen', 2, 'b', 'L', 'sharp'], ['Paper Plane', 3, 'q', 'F', '', [1, 2]], ['Final Draft', 3, 'b', 'L', 'pierce']] },
     pixmoth: { name: 'Pixmoth', size: 1, from: 'pictures', blurb: 'A moth with mosaic wings. Vain, quick, easily startled.',
         base: [76, 64, 110, 92, 116, 64], temper: { band: 3, aggro: .4, patience: .3, guard: -.2, big: .3 }, charge: 8.0,
-        techs: [['Dust Puff', 0, 'q', 'L', 'drain'], ['Wing Buffet', 0, 'b', 'F', 'knock'], ['Dither', 1, 'q', 'L', ''], ['Colour Bleed', 1, 'b', 'L', ''],
-            ['Hot Pixel', 2, 'q', 'L', 'sharp'], ['Overexpose', 2, 'b', 'L', 'pierce'], ['Glint', 3, 'q', 'L', ''], ['Full Bloom', 3, 'b', 'L', '']] },
+        techs: [['Dust Puff', 0, 'q', 'L', 'drain'], ['Wing Buffet', 0, 'b', 'F', 'knock', [1]], ['Dither', 1, 'q', 'L', ''], ['Colour Bleed', 1, 'b', 'L', ''],
+            ['Hot Pixel', 2, 'q', 'L', 'sharp'], ['Overexpose', 2, 'b', 'L', 'pierce'], ['Glint', 3, 'q', 'L', '', [2]], ['Full Bloom', 3, 'b', 'L', '']] },
     subwoof: { name: 'Subwoof', size: 2, from: 'music and sound', blurb: 'A barrel-chested hound with a speaker for a heart.',
         base: [106, 108, 70, 78, 82, 88], temper: { band: 0, aggro: .9, patience: -.3, guard: -.2, big: .3 }, charge: 7.2,
         techs: [['Snare Snap', 0, 'q', 'F', ''], ['Drop the Bass', 0, 'b', 'F', 'knock'], ['Kick Drum', 1, 'q', 'F', ''], ['Feedback Howl', 1, 'b', 'L', 'drain'],
-            ['Yap Loop', 2, 'q', 'L', 'drain'], ['Low End', 2, 'b', 'F', ''], ['Echo', 3, 'q', 'L', ''], ['Encore', 3, 'b', 'F', 'pierce']] },
+            ['Yap Loop', 2, 'q', 'L', 'drain', [1]], ['Low End', 2, 'b', 'F', '', [1]], ['Echo', 3, 'q', 'L', ''], ['Encore', 3, 'b', 'F', 'pierce']] },
     reeltail: { name: 'Reeltail', size: 2, from: 'video', blurb: 'A lizard with a film-strip tail. Lives for the big finish.',
         base: [94, 100, 84, 84, 94, 78], temper: { band: 1, aggro: .3, patience: .4, guard: -.1, big: .8 }, charge: 7.4,
-        techs: [['Jump Cut', 0, 'q', 'F', 'sharp'], ['Slow Motion', 0, 'b', 'F', ''], ['Tail Reel', 1, 'q', 'F', ''], ['Third Act', 1, 'b', 'F', 'sharp'],
-            ['Lens Flare', 2, 'q', 'L', 'drain'], ['Smash Zoom', 2, 'b', 'F', 'knock'], ['Trailer', 3, 'q', 'L', ''], ['Plot Twist', 3, 'b', 'L', 'pierce']] },
+        techs: [['Jump Cut', 0, 'q', 'F', 'sharp'], ['Slow Motion', 0, 'b', 'F', ''], ['Tail Reel', 1, 'q', 'F', '', [0]], ['Third Act', 1, 'b', 'F', 'sharp'],
+            ['Lens Flare', 2, 'q', 'L', 'drain'], ['Smash Zoom', 2, 'b', 'F', 'knock', [1]], ['Trailer', 3, 'q', 'L', ''], ['Plot Twist', 3, 'b', 'L', 'pierce']] },
     brackrab: { name: 'Brackrab', size: 2, from: 'source code and web pages', blurb: 'A crab with curly-brace claws. Everything must be closed properly.',
         base: [84, 96, 92, 104, 72, 92], temper: { band: 1, aggro: .5, patience: .3, guard: .4, big: 0 }, charge: 7.5,
-        techs: [['Pinch', 0, 'q', 'F', ''], ['Close Brace', 0, 'b', 'F', 'sharp'], ['Semicolon', 1, 'q', 'F', ''], ['Nested Snip', 1, 'b', 'F', 'pierce'],
-            ['Comment Out', 2, 'q', 'L', 'drain'], ['Hard Refactor', 2, 'b', 'L', ''], ['Ping', 3, 'q', 'L', ''], ['Stack Overflow', 3, 'b', 'L', 'knock']] },
+        techs: [['Pinch', 0, 'q', 'F', ''], ['Close Brace', 0, 'b', 'F', 'sharp'], ['Semicolon', 1, 'q', 'F', ''], ['Nested Snip', 1, 'b', 'F', 'pierce', [0]],
+            ['Comment Out', 2, 'q', 'L', 'drain'], ['Hard Refactor', 2, 'b', 'L', ''], ['Ping', 3, 'q', 'L', '', [2]], ['Stack Overflow', 3, 'b', 'L', 'knock']] },
     zipodillo: { name: 'Zipodillo', size: 3, from: 'zips and archives', blurb: 'An armadillo zipped up tight. Bigger on the inside.',
         base: [112, 94, 66, 76, 66, 116], temper: { band: 0, aggro: .2, patience: .3, guard: .9, big: .1 }, charge: 6.9,
-        techs: [['Zip Nip', 0, 'q', 'F', ''], ['Unpack', 0, 'b', 'F', 'knock'], ['Tab Flick', 1, 'q', 'F', 'sharp'], ['Rolling Load', 1, 'b', 'F', ''],
-            ['Loose Change', 2, 'q', 'F', ''], ['Cannonball', 2, 'b', 'F', 'pierce'], ['Spare Parts', 3, 'q', 'F', ''], ['Zip Bomb', 3, 'b', 'L', 'drain']] },
+        techs: [['Zip Nip', 0, 'q', 'F', ''], ['Unpack', 0, 'b', 'F', 'knock'], ['Tab Flick', 1, 'q', 'F', 'sharp'], ['Rolling Load', 1, 'b', 'F', '', [2]],
+            ['Loose Change', 2, 'q', 'F', '', [1]], ['Cannonball', 2, 'b', 'F', 'pierce'], ['Spare Parts', 3, 'q', 'F', ''], ['Zip Bomb', 3, 'b', 'L', 'drain']] },
     tabulisk: { name: 'Tabulisk', size: 3, from: 'spreadsheets and data', blurb: 'A golem of stacked cells. Slow, exact, never forgets a score.',
         base: [100, 80, 106, 98, 62, 100], temper: { band: 2, aggro: .2, patience: .8, guard: .4, big: .4 }, charge: 7.0,
-        techs: [['Round Up', 0, 'q', 'F', ''], ['Merge Cells', 0, 'b', 'F', 'knock'], ['Sort Swipe', 1, 'q', 'F', ''], ['Hard Sum', 1, 'b', 'L', ''],
-            ['Filter', 2, 'q', 'L', 'drain'], ['Pivot', 2, 'b', 'L', 'sharp'], ['Lookup', 3, 'q', 'L', 'sharp'], ['Circular Reference', 3, 'b', 'L', 'drain']] },
+        techs: [['Round Up', 0, 'q', 'F', ''], ['Merge Cells', 0, 'b', 'F', 'knock'], ['Sort Swipe', 1, 'q', 'F', '', [0]], ['Hard Sum', 1, 'b', 'L', ''],
+            ['Filter', 2, 'q', 'L', 'drain'], ['Pivot', 2, 'b', 'L', 'sharp'], ['Lookup', 3, 'q', 'L', 'sharp'], ['Circular Reference', 3, 'b', 'L', 'drain', [2]]] },
     daemote: { name: 'Daemote', size: 1, from: 'programs and anything unrecognised', blurb: 'A background imp. Nobody remembers installing it.',
         base: [78, 90, 100, 82, 108, 74], temper: { band: 2, aggro: .8, patience: -.2, guard: -.1, big: .1 }, charge: 8.1,
-        techs: [['Fork', 0, 'q', 'F', ''], ['Kill Signal', 0, 'b', 'F', 'sharp'], ['Hot Swap', 1, 'q', 'L', ''], ['Overclock Jab', 1, 'b', 'F', ''],
-            ['Spam', 2, 'q', 'L', ''], ['Segfault', 2, 'b', 'L', 'pierce'], ['Poll', 3, 'q', 'L', 'drain'], ['Blue Screen', 3, 'b', 'L', '']] },
+        techs: [['Fork', 0, 'q', 'F', ''], ['Kill Signal', 0, 'b', 'F', 'sharp'], ['Hot Swap', 1, 'q', 'L', ''], ['Overclock Jab', 1, 'b', 'F', '', [0]],
+            ['Spam', 2, 'q', 'L', '', [1, 3]], ['Segfault', 2, 'b', 'L', 'pierce'], ['Poll', 3, 'q', 'L', 'drain'], ['Blue Screen', 3, 'b', 'L', '']] },
     // Hidden: no ordinary file, stray or rival is ever one. It only hatches from another creature's saved file.
     kilokoo: { name: 'Kilokoo', hidden: true, size: 1, from: "other creatures' files", blurb: "A cuckoo that moved into somebody else's file. It acts as if it was always there.",
         base: [74, 92, 98, 86, 104, 66], temper: { band: 1, aggro: .6, patience: .1, guard: -.1, big: .4 }, charge: 7.6,
         techs: [['Peck', 0, 'q', 'F', 'sharp'], ['Nest Shove', 0, 'b', 'F', 'knock'], ['Copycat', 1, 'q', 'L', 'drain'], ['Overwrite', 1, 'b', 'L', 'pierce'],
-            ['False Call', 2, 'q', 'L', ''], ['Empty Nest', 2, 'b', 'L', ''], ['On the Hour', 3, 'q', 'F', ''], ['Last Save', 3, 'b', 'L', 'drain']] },
+            ['False Call', 2, 'q', 'L', ''], ['Empty Nest', 2, 'b', 'L', '', [1]], ['On the Hour', 3, 'q', 'F', '', [2]], ['Last Save', 3, 'b', 'L', 'drain']] },
     // Earned: these live in ordinary files too, but every keeper has to unlock them, and no rival has one.
     polygoat: { name: 'Polygoat', earned: true, size: 2, needs: 'frame', from: '3D models', blurb: 'A mountain goat made of very few triangles. It will climb anything you can render.',
         base: [102, 106, 70, 78, 98, 86], temper: { band: 0, aggro: .6, patience: .1, guard: .1, big: .5 }, charge: 7.3,
-        techs: [['Vertex Poke', 0, 'q', 'F', 'sharp'], ['Boolean Butt', 0, 'b', 'F', 'knock'], ['Edge Loop', 1, 'q', 'F', ''], ['Extrude', 1, 'b', 'F', 'pierce'],
-            ['Normal Map', 2, 'q', 'L', 'drain'], ['Subdivide', 2, 'b', 'F', ''], ['Stray Triangle', 3, 'q', 'F', ''], ['Render Farm', 3, 'b', 'L', '']] },
+        techs: [['Vertex Poke', 0, 'q', 'F', 'sharp'], ['Boolean Butt', 0, 'b', 'F', 'knock'], ['Edge Loop', 1, 'q', 'F', ''], ['Extrude', 1, 'b', 'F', 'pierce', [2]],
+            ['Normal Map', 2, 'q', 'L', 'drain'], ['Subdivide', 2, 'b', 'F', ''], ['Stray Triangle', 3, 'q', 'F', '', [2]], ['Render Farm', 3, 'b', 'L', '']] },
     fontelope: { name: 'Fontelope', earned: true, size: 2, from: 'fonts', blurb: 'An antelope with a letter for each antler. Poised, well spaced and hard to rush.',
         base: [78, 72, 102, 112, 106, 66], temper: { band: 2, aggro: .5, patience: .4, guard: 0, big: .3 }, charge: 7.7,
-        techs: [['Serif Flick', 0, 'q', 'F', 'sharp'], ['Strikethrough', 0, 'b', 'F', 'pierce'], ['Kerning', 1, 'q', 'L', ''], ['Bold Type', 1, 'b', 'L', 'knock'],
-            ['Italic Lean', 2, 'q', 'L', ''], ['Drop Cap', 2, 'b', 'L', 'sharp'], ['Fine Print', 3, 'q', 'L', 'drain'], ['All Caps', 3, 'b', 'L', '']] },
+        techs: [['Serif Flick', 0, 'q', 'F', 'sharp'], ['Strikethrough', 0, 'b', 'F', 'pierce'], ['Kerning', 1, 'q', 'L', ''], ['Bold Type', 1, 'b', 'L', 'knock', [2]],
+            ['Italic Lean', 2, 'q', 'L', '', [1, 3]], ['Drop Cap', 2, 'b', 'L', 'sharp'], ['Fine Print', 3, 'q', 'L', 'drain'], ['All Caps', 3, 'b', 'L', '']] },
     hyperlynx: { name: 'Hyperlynx', earned: true, size: 2, from: 'shortcuts and links', blurb: 'A lynx with a chain for a tail. It is always somewhere else by the time you look.',
         base: [84, 98, 82, 104, 114, 66], temper: { band: 1, aggro: .7, patience: -.2, guard: -.2, big: .2 }, charge: 7.9,
-        techs: [['Click Through', 0, 'q', 'F', 'sharp'], ['Pounce', 0, 'b', 'F', ''], ['Redirect', 1, 'q', 'F', 'knock'], ['Deep Link', 1, 'b', 'F', 'pierce'],
-            ['Breadcrumb', 2, 'q', 'L', ''], ['Short Cut', 2, 'b', 'F', 'sharp'], ['Backlink', 3, 'q', 'L', 'drain'], ['Dead Link', 3, 'b', 'L', '']] },
+        techs: [['Click Through', 0, 'q', 'F', 'sharp'], ['Pounce', 0, 'b', 'F', '', [1]], ['Redirect', 1, 'q', 'F', 'knock'], ['Deep Link', 1, 'b', 'F', 'pierce'],
+            ['Breadcrumb', 2, 'q', 'L', '', [1, 3]], ['Short Cut', 2, 'b', 'F', 'sharp'], ['Backlink', 3, 'q', 'L', 'drain'], ['Dead Link', 3, 'b', 'L', '']] },
     loadstool: { name: 'Loadstool', earned: true, size: 1, from: 'unfinished downloads', blurb: 'A mushroom that has been at 99% for as long as anyone can remember.',
         base: [108, 66, 104, 78, 64, 100], temper: { band: 2, aggro: .4, patience: .6, guard: .5, big: .2 }, charge: 7.2,
         techs: [['Spore Puff', 0, 'q', 'L', 'drain'], ['Cap Slam', 0, 'b', 'F', 'knock'], ['Buffering', 1, 'q', 'L', ''], ['Ninety-Nine Percent', 1, 'b', 'L', 'sharp'],
-            ['Retry', 2, 'q', 'L', ''], ['Time Out', 2, 'b', 'L', 'drain'], ['Slow Drip', 3, 'q', 'L', ''], ['Mirror Site', 3, 'b', 'L', 'pierce']] },
+            ['Retry', 2, 'q', 'L', '', [1]], ['Time Out', 2, 'b', 'L', 'drain', [3]], ['Slow Drip', 3, 'q', 'L', ''], ['Mirror Site', 3, 'b', 'L', 'pierce']] },
     inboxer: { name: 'Inboxer', earned: true, size: 2, needs: 'ring', from: 'emails, contacts and calendars', blurb: 'A boxer that never left its box. It has several thousand unread grudges.',
         base: [92, 108, 66, 98, 102, 82], temper: { band: 0, aggro: .9, patience: -.1, guard: .2, big: .1 }, charge: 7.8,
         techs: [['Reply', 0, 'q', 'F', ''], ['Reply All', 0, 'b', 'F', 'knock'], ['Quick Forward', 1, 'q', 'F', 'sharp'], ['Hard Bounce', 1, 'b', 'F', ''],
-            ['Attachment', 2, 'q', 'F', ''], ['Chain Letter', 2, 'b', 'L', 'drain'], ['Cold Email', 3, 'q', 'L', 'drain'], ['Priority Mail', 3, 'b', 'F', 'pierce']] },
+            ['Attachment', 2, 'q', 'F', '', [1]], ['Chain Letter', 2, 'b', 'L', 'drain'], ['Cold Email', 3, 'q', 'L', 'drain'], ['Priority Mail', 3, 'b', 'F', 'pierce', [2]]] },
     cachalot: { name: 'Cachalot', earned: true, size: 4, needs: 'pool', from: 'backups and temporary files', blurb: 'A whale that swallowed everything you meant to delete. It is in no hurry to give it back.',
         base: [122, 88, 104, 80, 58, 102], temper: { band: 2, aggro: .3, patience: .6, guard: .3, big: .6 }, charge: 6.8,
         techs: [['Splash Screen', 0, 'q', 'F', 'knock'], ['Belly Flop', 0, 'b', 'F', ''], ['Sonar Sweep', 1, 'q', 'L', 'drain'], ['Flush', 1, 'b', 'L', 'knock'],
-            ['Spout', 2, 'q', 'L', ''], ['Deep Dive', 2, 'b', 'F', 'pierce'], ['Bubble Buffer', 3, 'q', 'L', ''], ['Cache Flood', 3, 'b', 'L', '']] },
+            ['Spout', 2, 'q', 'L', '', [1]], ['Deep Dive', 2, 'b', 'F', 'pierce'], ['Bubble Buffer', 3, 'q', 'L', ''], ['Cache Flood', 3, 'b', 'L', '', [2]]] },
 };
 // FAM_KEYS are the first eight types. Their number and order help decide every file's subtype and every rival, so leave
 // the list alone: a new type is marked earned instead. FILE_FAMS are all the types that ordinary files hold.
@@ -115,32 +115,32 @@ const GROWTH = { dogear: [3, 2, 4, 3, 4, 2], pixmoth: [2, 1, 5, 3, 5, 2], subwoo
 const SIGNATURE = { dogear: [4, 6, 5], pixmoth: [6, 0, 5], subwoof: [2, 1, 5], reeltail: [0, 4, 7], brackrab: [0, 2, 3], zipodillo: [2, 5, 7], tabulisk: [6, 1, 4], daemote: [2, 4, 5], kilokoo: [2, 1, 3], polygoat: [1, 3, 6], fontelope: [0, 5, 6], hyperlynx: [0, 3, 6], loadstool: [0, 3, 4], inboxer: [2, 1, 7], cachalot: [0, 4, 5] };
 const THEMES = {
     scifi: { name: 'Sci-fi', blurb: 'Runs on something that has not been invented yet.', grow: [2, 1, 5, 5, 3, 2], temper: { band: 3, aggro: .5, patience: .4, guard: 0, big: .3 },
-        techs: [['Ray Blip', 3, 'q', 'L', 'sharp'], ['Tractor Beam', 2, 'b', 'L', 'drain'], ['Warp Punch', 0, 'b', 'F', 'pierce']] },
+        techs: [['Ray Blip', 3, 'q', 'L', 'sharp'], ['Tractor Beam', 2, 'b', 'L', 'drain', [3]], ['Warp Punch', 0, 'b', 'F', 'pierce']] },
     spooky: { name: 'Spooky', blurb: 'Gets better reviews after midnight.', grow: [2, 2, 5, 2, 5, 2], temper: { band: 1, aggro: .5, patience: .2, guard: .1, big: .2 },
-        techs: [['Boo', 0, 'q', 'L', 'drain'], ['Cold Spot', 1, 'b', 'L', ''], ['Long Haunt', 3, 'b', 'L', 'pierce']] },
+        techs: [['Boo', 0, 'q', 'L', 'drain', [1]], ['Cold Spot', 1, 'b', 'L', ''], ['Long Haunt', 3, 'b', 'L', 'pierce']] },
     knight: { name: 'Knight', blurb: 'Has sworn an oath and will tell you about it.', grow: [4, 4, 1, 3, 1, 5], temper: { band: 0, aggro: .4, patience: .2, guard: .7, big: .2 },
-        techs: [['Shield Bash', 0, 'q', 'F', 'knock'], ['Lance Charge', 2, 'b', 'F', 'pierce'], ['Trebuchet', 3, 'b', 'F', '']] },
+        techs: [['Shield Bash', 0, 'q', 'F', 'knock'], ['Lance Charge', 2, 'b', 'F', 'pierce', [1]], ['Trebuchet', 3, 'b', 'F', '']] },
     frost: { name: 'Frost', blurb: 'Kept in cold storage a little too long.', grow: [3, 1, 4, 3, 2, 5], temper: { band: 2, aggro: .2, patience: .7, guard: .6, big: .3 },
-        techs: [['Icicle', 2, 'q', 'F', 'sharp'], ['Cold Snap', 1, 'q', 'L', 'drain'], ['Deep Freeze', 2, 'b', 'L', 'knock']] },
+        techs: [['Icicle', 2, 'q', 'F', 'sharp', [1]], ['Cold Snap', 1, 'q', 'L', 'drain'], ['Deep Freeze', 2, 'b', 'L', 'knock']] },
     volcanic: { name: 'Volcanic', blurb: 'Runs hot. Do not put it on your lap.', grow: [4, 5, 3, 1, 3, 2], temper: { band: 0, aggro: .7, patience: 0, guard: -.2, big: .8 },
-        techs: [['Ember Spit', 2, 'q', 'L', ''], ['Flare Up', 0, 'b', 'F', 'sharp'], ['Eruption', 1, 'b', 'F', 'knock']] },
+        techs: [['Ember Spit', 2, 'q', 'L', '', [1]], ['Flare Up', 0, 'b', 'F', 'sharp'], ['Eruption', 1, 'b', 'F', 'knock']] },
     pirate: { name: 'Pirate', blurb: 'Nobody can prove where it was downloaded from.', grow: [3, 4, 2, 4, 4, 1], temper: { band: 1, aggro: .8, patience: -.3, guard: -.2, big: .2 },
-        techs: [['Cutlass Swipe', 1, 'q', 'F', 'sharp'], ['Grapple', 2, 'q', 'F', 'drain'], ['Broadside', 3, 'b', 'F', 'knock']] },
+        techs: [['Cutlass Swipe', 1, 'q', 'F', 'sharp'], ['Grapple', 2, 'q', 'F', 'drain'], ['Broadside', 3, 'b', 'F', 'knock', [2]]] },
     // Earned: no file or rival has these. The first of each is made by adding an item to a merge.
     clockwork: { name: 'Clockwork', earned: true, blurb: 'Accurate twice a day, and most of the time in between.', grow: [3, 3, 3, 5, 1, 3], temper: { band: 1, aggro: .4, patience: .6, guard: .2, big: .3 },
-        techs: [['Cog Toss', 2, 'q', 'F', 'sharp'], ['Spring Punch', 0, 'b', 'F', 'knock'], ['Strike Twelve', 1, 'b', 'F', '']] },
+        techs: [['Cog Toss', 2, 'q', 'F', 'sharp', [3]], ['Spring Punch', 0, 'b', 'F', 'knock'], ['Strike Twelve', 1, 'b', 'F', '']] },
     overgrown: { name: 'Overgrown', earned: true, blurb: 'Nobody pruned it, and now it has opinions.', grow: [5, 2, 4, 2, 1, 4], temper: { band: 1, aggro: .3, patience: .5, guard: .5, big: .1 },
-        techs: [['Bramble Whip', 1, 'q', 'F', 'drain'], ['Pollen Cloud', 2, 'q', 'L', ''], ['Root Access', 2, 'b', 'L', 'pierce']] },
+        techs: [['Bramble Whip', 1, 'q', 'F', 'drain', [2]], ['Pollen Cloud', 2, 'q', 'L', ''], ['Root Access', 2, 'b', 'L', 'pierce']] },
     arcade: { name: 'Arcade', earned: true, blurb: 'Has been on its last life since 1983.', grow: [1, 4, 3, 4, 5, 1], temper: { band: 2, aggro: .9, patience: -.4, guard: -.2, big: .2 },
-        techs: [['Button Mash', 0, 'q', 'F', ''], ['Combo Breaker', 1, 'b', 'F', 'knock'], ['High Score', 3, 'b', 'L', 'sharp']] },
+        techs: [['Button Mash', 0, 'q', 'F', ''], ['Combo Breaker', 1, 'b', 'F', 'knock', [0]], ['High Score', 3, 'b', 'L', 'sharp']] },
     candy: { name: 'Candy', earned: true, blurb: 'Sweet, bright and impossible to calm down.', grow: [4, 2, 3, 2, 5, 2], temper: { band: 1, aggro: .6, patience: -.5, guard: 0, big: .2 },
-        techs: [['Sherbet Fizz', 1, 'q', 'L', 'drain'], ['Gobstopper', 3, 'q', 'F', ''], ['Jawbreaker', 0, 'b', 'F', 'sharp']] },
+        techs: [['Sherbet Fizz', 1, 'q', 'L', 'drain'], ['Gobstopper', 3, 'q', 'F', '', [2]], ['Jawbreaker', 0, 'b', 'F', 'sharp']] },
     gilded: { name: 'Gilded', earned: true, blurb: 'Worth its weight in itself.', grow: [2, 5, 2, 3, 1, 5], temper: { band: 0, aggro: .3, patience: .4, guard: .4, big: .6 },
-        techs: [['Coin Flip', 3, 'q', 'F', 'sharp'], ['Gold Rush', 1, 'b', 'F', 'knock'], ['Heavy Crown', 0, 'b', 'F', 'pierce']] },
+        techs: [['Coin Flip', 3, 'q', 'F', 'sharp', [2]], ['Gold Rush', 1, 'b', 'F', 'knock'], ['Heavy Crown', 0, 'b', 'F', 'pierce']] },
     gooey: { name: 'Gooey', earned: true, blurb: 'Leaves a little of itself wherever it goes.', grow: [5, 1, 5, 1, 4, 2], temper: { band: 2, aggro: .4, patience: .3, guard: .2, big: 0 },
-        techs: [['Glob', 2, 'q', 'L', 'drain'], ['Elastic Snap', 1, 'q', 'F', 'knock'], ['Engulf', 0, 'b', 'L', 'drain']] },
+        techs: [['Glob', 2, 'q', 'L', 'drain'], ['Elastic Snap', 1, 'q', 'F', 'knock', [2]], ['Engulf', 0, 'b', 'L', 'drain']] },
     halloween: { name: 'Halloween', earned: true, blurb: 'Dressed up once and never changed back.', grow: [3, 3, 4, 2, 4, 2], temper: { band: 1, aggro: .6, patience: 0, guard: -.1, big: .4 },
-        techs: [['Trick or Treat', 1, 'q', 'L', 'drain'], ['Jump Scare', 0, 'b', 'L', 'knock'], ['Pumpkin Bowl', 3, 'b', 'F', '']] },
+        techs: [['Trick or Treat', 1, 'q', 'L', 'drain'], ['Jump Scare', 0, 'b', 'L', 'knock'], ['Pumpkin Bowl', 3, 'b', 'F', '', [2]]] },
 };
 const COSTUMES = { dogear: 'ghost', pixmoth: 'vampire', subwoof: 'stitched', reeltail: 'skeleton', brackrab: 'pumpkin', zipodillo: 'pumpkin', tabulisk: 'mummy', daemote: 'vampire', kilokoo: 'witch', polygoat: 'stitched', fontelope: 'skeleton', hyperlynx: 'witch', loadstool: 'pumpkin', inboxer: 'mummy', cachalot: 'ghost' };
 const COSTUME_TEXT = { ghost: 'a ghost in a bedsheet', witch: 'a witch', pumpkin: "a jack-o'-lantern", vampire: 'a vampire', mummy: 'a mummy', skeleton: 'a skeleton', stitched: 'something a scientist stitched together' };
@@ -156,26 +156,50 @@ const grade = (b, k) => { const i = STATS.indexOf(k), s = subOf(b); return (GROW
 const gradeLetter = (b, k) => 'EDCBA'[Math.round(grade(b, k)) - 1];
 const growthMul = (b, k) => .52 + .16 * grade(b, k); // E .68 ... C 1 ... A 1.32
 // Moves 0-7 belong to the type, 8-10 come from the subtype.
-function techOf(b, i) {
-    const [name, band, slot, kind, tag] = i < 8 ? FAMILIES[b.fam].techs[i] : subTechs(b)[i - 8], q = slot === 'q';
-    return { i, fromSub: i > 7, name, band, slot, kind, tag,
+// Power and chance to hit before stats, from a distance. Both are best up close.
+const strength = ({ slot, tag }, band) => ({ pow: (slot === 'q' ? 16 : 47) * [1.14, 1, .95, .9][band] * (tag === 'drain' || tag === 'knock' ? .9 : 1), hit: (slot === 'q' ? 74 : 60) - band * 2 });
+// `at` is the distance it is used from. Without it, the first one in its row, which is where it belongs.
+function techOf(b, i, at) {
+    const [name, home, slot, kind, tag, also = []] = i < 8 ? FAMILIES[b.fam].techs[i] : subTechs(b)[i - 8], q = slot === 'q', band = at ?? home;
+    return { i, fromSub: i > 7, name, band, bands: [home, ...also].sort(), slot, kind, tag,
         cost: (q ? 14 : 36) + (tag === 'pierce' ? 4 : 0),
-        pow: (q ? 16 : 47) * [1.14, 1, .95, .9][band] * (tag === 'drain' || tag === 'knock' ? .9 : 1),
-        hit: (q ? 74 : 60) - band * 2,
+        ...strength({ slot, tag }, band),
         need: [140, 215, 0, 120, 100, 250, 165, 300, 125, 190, 270][i], needStat: kind === 'F' ? 'force' : 'logic' };
 }
-// One quick and one big move per distance are in use; a later move for the same spot can be swapped in.
-const spotOf = (t) => t.band * 2 + (t.slot === 'b' ? 1 : 0);
-function loadout(b) {
-    const out = Array(8).fill(null);
-    for (const i of b.techs) {
-        const t = techOf(b, i), s = spotOf(t);
-        if (!out[s] || (b.use && b.use[s] === i))
-            out[s] = t;
-    }
+/* ---------- loadouts ----------
+   Each creature has two. It starts a bout with the chosen one and can switch during it. A loadout has eight spots: a quick and a big move for each distance.
+   A move that works at several distances can be in several spots.
+   Any spot can be empty, and then the creature has no such hit there. It keeps at least one move. */
+const spotOf = (t, band = t.band) => band * 2 + (t.slot === 'b' ? 1 : 0), spotsOf = (t) => t.bands.map(d => spotOf(t, d));
+const LOADOUTS = 2, SPOTS = 8;
+// The moves it knows for a spot. Those that belong there come before those that only reach it.
+const movesFor = (b, spot) => { const all = b.techs.map(i => techOf(b, i)).filter(t => spotsOf(t).includes(spot)), home = (t) => spotOf(t) === spot; return [...all.filter(home), ...all.filter(t => !home(t))].map(t => t.i); };
+// Until its keeper changes something, every spot is filled. Where there is a choice, the second loadout has the other move.
+const firstFill = (b, which) => Array.from({ length: SPOTS }, (_, s) => {
+    const all = movesFor(b, s), old = b.use?.[s], first = old !== undefined && all.includes(old) ? old : all[0];
+    return (which ? all.find(i => i !== first) : undefined) ?? first ?? null;
+});
+const loadoutsOf = (b) => b.loadouts || Array.from({ length: LOADOUTS }, (_, k) => firstFill(b, k));
+// The moves in a loadout, by distance. Without a number, the one it starts a bout with.
+function loadout(b, which = b.chosen || 0) {
+    const out = loadoutsOf(b)[which].map((i, s) => i === null ? null : techOf(b, i, s >> 1));
     return [0, 1, 2, 3].map(d => [out[d * 2], out[d * 2 + 1]]);
 }
-function equip(b, i) { b.use = Object.assign({}, b.use, { [spotOf(techOf(b, i))]: i }); }
+// Puts a move it knows in a spot, or empties the spot with null. Says whether it could.
+function setMove(b, which, spot, i) {
+    const all = loadoutsOf(b), next = all[which].map((v, s) => s === spot ? i : v);
+    if ((i !== null && !movesFor(b, spot).includes(i)) || next.every(v => v === null))
+        return false;
+    b.loadouts = all.map((l, k) => k === which ? next : l);
+    return true;
+}
+// A new move goes into both loadouts at every spot where it is the first. Other spots stay as the keeper left them. Says whether it went in.
+function learnMove(b, i) {
+    const open = spotsOf(techOf(b, i)).filter(s => !movesFor(b, s).length), all = loadoutsOf(b);
+    b.techs = [...new Set([...b.techs, i])].sort((x, y) => x - y);
+    b.loadouts = all.map(l => l.map((v, s) => open.includes(s) ? i : v));
+    return open.length > 0;
+}
 /* ---------- strains: what the bytes themselves look like ---------- */
 const STRAINS = {
     crisp: { name: 'Crisp', why: 'the bytes are tidy and ordinary', mod: [1, 1, 1, 1.08, 1, 1], span: 0 },
@@ -368,7 +392,7 @@ function newBeast({ fam, sub = fam, strain, seed, name, file }) {
     const stats = {};
     STATS.forEach((k, i) => stats[k] = Math.round(raw[i] * 510 / s)); // every hatch gets the same total
     const span = 116 + X.span + Math.floor(r() * 9);
-    return { id: seed.toString(36) + Math.floor(Math.random() * 1e6).toString(36), name: name || F.name, file: file || '', fam, sub, use: {}, strain, seed, nature: nk, gen: 1, rank: 0,
+    return { id: seed.toString(36) + Math.floor(Math.random() * 1e6).toString(36), name: name || F.name, file: file || '', fam, sub, strain, seed, nature: nk, gen: 1, rank: 0,
         stats, fatigue: 0, stress: 0, bond: 35, composure: sub === fam ? 22 : 15, // pure beasts know their own mind
         age: 0, left: span, span,
         w: innate(t, r, .75), techs: [2, r() < .5 ? 4 : 0, 3].sort((a, b) => a - b).filter((v, i, a) => a.indexOf(v) === i),
@@ -470,7 +494,7 @@ function doLesson(b, id, load = LOAD) {
 }
 function endSpar(b, load = LOAD) { b.composure = clamp(b.composure + 4, 0, 100); b.taught++; tire(b, ...load.spar); for (const k of ['aim', 'speed', 'guard'])
     b.stats[k] += 3; return { extra: passWeek(b) }; }
-function doStudy(b, i, load = LOAD) { equip(b, i); b.techs = [...new Set([...b.techs, i])].sort((x, y) => x - y); tire(b, ...load.study); return { extra: passWeek(b, STUDY_WEEKS) }; }
+function doStudy(b, i, load = LOAD) { const set = learnMove(b, i); tire(b, ...load.study); return { set, extra: passWeek(b, STUDY_WEEKS) }; }
 const STUDY_COST = 200, STUDY_WEEKS = 2, ARCHIVE_ROOM = 24;
 const canStudy = (b, i) => { const t = techOf(b, i); return b.stats[t.needStat] >= t.need; };
 function feed(b, k) { const f = FOODS[k], like = b.likes === k; tire(b, 0, f.stress - (like ? 6 : 0)); b.bond = clamp(b.bond + f.bond + (like ? 3 : 0), 0, 100); return like; }
@@ -533,7 +557,7 @@ const cupFormat = (w) => w % 8 === 0 ? null : Object.keys(CUPS)[Math.floor(w / 8
 function makeCup(rank, exam, seed, format = null) { const used = []; return { rank, exam, format, foes: Array.from({ length: format ? CUPS[format].foes : 3 }, (_, i) => i).map(i => rival(rank, (seed * 101 + i * 7717 + rank * 13) >>> 0, used)) }; }
 const PRIZE = [350, 550, 850, 1300, 2000, 3500], RUNNER_UP = .45; // second place, or any two wins, earns this share
 /* ---------- the bout ---------- */
-const BAND_AT = [14, 34, 56], WALL = 50, TOUCH = 7, DT = 1 / 30, BOUT = 60;
+const BAND_AT = [14, 34, 56], WALL = 50, TOUCH = 7, DT = 1 / 30, BOUT = 60, SWAP = 4, NONE = Array(NA).fill(0);
 const DRAW = 2; // in place of a winner (0 or 1): time ran out with both on the same percentage of health
 const bandOf = (gap) => gap < BAND_AT[0] ? 0 : gap < BAND_AT[1] ? 1 : gap < BAND_AT[2] ? 2 : 3;
 class Bout {
@@ -558,7 +582,7 @@ class Bout {
             const max = Math.round((85 + m.stats.life * .85));
             return { m, i, x: i ? 34 : -34, hp: max, max, charge: 50, rate: FAMILIES[m.fam].charge * tired,
                 act: 2, next: .2 + rand() * .3, wind: null, stun: 0, streak: 0, log: [], T: temperature(m.composure - Math.max(0, wearIndex(m) - 60) * .35), order: null,
-                slots: loadout(m), dealt: 0 };
+                kits: loadoutsOf(m).map((_, k) => loadout(m, k)), kit: m.chosen || 0, slots: loadout(m), hold: 0, dealt: 0 };
         });
     }
     get gap() { return this.f[1].x - this.f[0].x; }
@@ -572,6 +596,24 @@ class Bout {
     damage(f, t) {
         const o = this.f[1 - f.i], atk = f.m.stats[t.kind === 'F' ? 'force' : 'logic'], def = o.m.stats.guard;
         return t.pow * Math.pow((atk + 60) / (def + 60), .5) * (.8 + atk / 480) * (.85 + .3 * f.charge / 100);
+    }
+    // Switching loadouts costs no charge, but it takes a while before it can be done again.
+    canSwap(f) { return !this.over && !f.hold && !f.wind && !f.stun && this.differ(f); }
+    differ(f) { const [x, y] = f.kits.map(k => k.flat().map(t => t?.i ?? -1).join()); return x !== y; }
+    swap(f) { if (!this.canSwap(f))
+        return false; f.kit = 1 - f.kit; f.slots = f.kits[f.kit]; f.hold = SWAP; this.events.push({ e: 'swap', i: f.i, to: f.kit }); return true; }
+    // On its own, a creature compares what the two loadouts are worth from where it stands: the damage it can expect from
+    // the hits it has the charge for, weighed by how much it likes to throw them. The better one is likelier, so that it
+    // uses both when they are close. The calmer it is, the more reliably it goes for the better one.
+    rethink(f) {
+        const here = (k) => f.kits[k][this.band].map(t => t?.i).join();
+        if (!this.canSwap(f) || here(0) === here(1))
+            return;
+        const o = this.f[1 - f.i], p = f.order ? NONE.map((_, a) => +(a === f.order.a)) : odds(f.m.w, this.cell(f), f.T), covered = o.act === 3 && !o.wind;
+        const worth = (k) => f.kits[k][this.band].reduce((s, t, i) => s + (t && f.charge >= t.cost ? p[4 + i] * this.hitChance(f, t) * this.damage(f, t) * (covered && t.tag !== 'pierce' ? .32 : 1) : 0), 0);
+        const now = worth(f.kit), other = worth(1 - f.kit);
+        if (other > 0 && this.r() < 1 / (1 + (now / other) ** (1 / f.T)))
+            this.swap(f);
     }
     start(f, a) {
         f.act = a;
@@ -587,6 +629,7 @@ class Bout {
     }
     note(f, cell, a) { const e = { t: +this.t.toFixed(1), cell, a, band: this.band, charge: Math.round(f.charge), dealt: 0, took: 0 }; f.log.push(e); return e; }
     decide(f) {
+        this.rethink(f);
         const cell = this.cell(f), mask = this.mask(f);
         let a;
         if (f.order) {
@@ -696,6 +739,7 @@ class Bout {
             return;
         this.t += DT;
         for (const f of this.f) {
+            f.hold = Math.max(0, f.hold - DT);
             const o = this.f[1 - f.i], away = f.i ? 1 : -1;
             f.charge = Math.min(100, f.charge + f.rate * DT * (f.wind ? .3 : f.act === 3 ? .45 : f.act === 2 ? 1.35 : .85));
             if (f.wind) {
@@ -771,5 +815,5 @@ function review(b, m, verdict, instead) {
 /* ---------- new game / weeks ---------- */
 const cupWeek = (w) => w % 4 === 0, examWeek = (w) => w % 8 === 0;
 const newGame = () => ({ v: 1, seq: 0, at: 0, week: 1, cash: 900, beast: null, archive: [], items: { gel: 1, tune: 1 }, itemUsed: false, best: 0, champion: 0, seen: {}, cupSeed: Math.floor(Math.random() * 1e6), log: [], open: [...STARTERS], won: 0, ranch: {}, themes: [], extras: {} });
-export { RULES, FILES_FROM, NA, CELLS, equip, clamp, rngFrom, pick, STATS, STAT_INFO, RANKS, CONTROL, CONTROL_TEXT, FAMILIES, FAM_KEYS, FILE_FAMS, ANY_FAM, STARTERS, TAG_TEXT, techOf, techCount, loadout, spotOf, GROWTH, THEMES, THEME_KEYS, ANY_THEME, SUB_KEYS, ANY_SUB, subOf, subName, isPure, kindName, grade, gradeLetter, growthMul, mergeSubs, STRAINS, NATURES, ACTIONS, ACTION_TEXT, BANDS, CHARGES, cellOf, cellParts, odds, teach, temperature, LESSONS, applyLesson, isCreatureFile, ENDINGS, INSIDE, familyFor, readBytes, newBeast, merge, DRILLS, FOODS, ITEMS, LOAD, stage, wear, wearIndex, slackChance, greatChance, drillPreview, passWeek, tire, doDrill, doRest, doExplore, doLesson, endSpar, doStudy, canStudy, STUDY_COST, STUDY_WEEKS, ARCHIVE_ROOM, feed, learnFromDemo, STYLES, RIVAL_TOTAL, rival, makeCup, CUPS, cupFormat, PRIZE, RUNNER_UP, Bout, moments, review, cupWeek, examWeek, newGame, BOUT, DRAW, WALL, bandOf, DT, };
+export { RULES, FILES_FROM, NA, CELLS, clamp, rngFrom, pick, STATS, STAT_INFO, RANKS, CONTROL, CONTROL_TEXT, FAMILIES, FAM_KEYS, FILE_FAMS, ANY_FAM, STARTERS, TAG_TEXT, strength, techOf, techCount, LOADOUTS, SPOTS, movesFor, loadoutsOf, loadout, setMove, spotOf, spotsOf, GROWTH, THEMES, THEME_KEYS, ANY_THEME, SUB_KEYS, ANY_SUB, subOf, subName, isPure, kindName, grade, gradeLetter, growthMul, mergeSubs, STRAINS, NATURES, ACTIONS, ACTION_TEXT, BANDS, CHARGES, cellOf, cellParts, odds, teach, temperature, LESSONS, applyLesson, isCreatureFile, ENDINGS, INSIDE, familyFor, readBytes, newBeast, merge, DRILLS, FOODS, ITEMS, LOAD, stage, wear, wearIndex, slackChance, greatChance, drillPreview, passWeek, tire, doDrill, doRest, doExplore, doLesson, endSpar, doStudy, canStudy, STUDY_COST, STUDY_WEEKS, ARCHIVE_ROOM, feed, learnFromDemo, STYLES, RIVAL_TOTAL, rival, makeCup, CUPS, cupFormat, PRIZE, RUNNER_UP, Bout, moments, review, cupWeek, examWeek, newGame, BOUT, SWAP, DRAW, WALL, bandOf, DT, };
 export { an, COSTUMES, COSTUME_TEXT };

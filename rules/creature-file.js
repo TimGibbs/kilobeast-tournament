@@ -1,8 +1,8 @@
 // The creature file format: a beast as a small shareable record, and the sealed .kilo file it travels in.
-import { RULES, NA, CELLS, STATS, STRAINS, NATURES, ANY_FAM, ANY_SUB, clamp, subOf, newBeast, techCount, equip } from './engine.js';
+import { RULES, NA, CELLS, STATS, STRAINS, NATURES, ANY_FAM, ANY_SUB, clamp, subOf, newBeast, techCount, techOf, spotOf, spotsOf, loadoutsOf, LOADOUTS, SPOTS } from './engine.js';
 const cleanText = (v, max) => (typeof v === 'string' ? v : '').replace(/\p{C}/gu, '').trim().slice(0, max);
 function toCard(b, keeper = b.keeper) {
-    return { k: 1, z: RULES, n: b.name, o: cleanText(keeper, 16), f: b.fam, u: subOf(b), x: b.strain, s: b.seed, t: b.nature, g: b.gen, r: b.rank, a: b.age, l: b.taught || 0, q: STATS.map(k => b.stats[k]), m: b.techs.slice(), e: b.use || {}, c: Math.round(b.composure), b: Math.round(b.bond), i: b.w.map(v => Math.round(v * 20)), v: [b.wins, b.losses, b.cups, ...(b.draws ? [b.draws] : [])] };
+    return { k: 1, z: RULES, n: b.name, o: cleanText(keeper, 16), f: b.fam, u: subOf(b), x: b.strain, s: b.seed, t: b.nature, g: b.gen, r: b.rank, a: b.age, l: b.taught || 0, q: STATS.map(k => b.stats[k]), m: b.techs.slice(), d: loadoutsOf(b).map(l => l.map(i => i ?? -1)), h: b.chosen || 0, c: Math.round(b.composure), b: Math.round(b.bond), i: b.w.map(v => Math.round(v * 20)), v: [b.wins, b.losses, b.cups, ...(b.draws ? [b.draws] : [])] };
 }
 function fromCard(v) {
     const c = v; // only a claim: the checks below are what make it true
@@ -25,10 +25,16 @@ function fromCard(v) {
     b.techs = [...new Set(c.m.map(i => num(i, 0, techCount(b) - 1)))].sort((x, y) => x - y);
     if (!b.techs.length)
         b.techs = [2];
-    b.use = {};
     for (const i of Object.values(c.e || {}))
         if (b.techs.includes(i))
-            equip(b, i);
+            b.use = { ...b.use, [spotOf(techOf(b, i))]: i };
+    if (c.d !== undefined) {
+        if (!Array.isArray(c.d) || c.d.length !== LOADOUTS || !c.d.every(l => Array.isArray(l) && l.length === SPOTS))
+            throw Error('bad card');
+        const usual = loadoutsOf(b), read = c.d.map(l => l.map((v, s) => { const i = num(v, -1, 99); return b.techs.includes(i) && spotsOf(techOf(b, i)).includes(s) ? i : null; }));
+        b.loadouts = read.map((l, k) => l.some(i => i !== null) ? l : usual[k]);
+        b.chosen = num(c.h, 0, LOADOUTS - 1);
+    }
     b.guest = true;
     return b;
 }
@@ -37,7 +43,7 @@ const KIND = { creature: 1, tournament: 2 }, FORMAT = 1;
    screenFile looks only at the name and size, which the browser knows without reading anything. It gives the reason to
    refuse a file, in words for the player, or '' to go ahead. A pass proves nothing: unseal and fair-play.ts still decide.
    The file's MIME type is left out, because browsers mostly guess it from the name.
-   Real creatures are 670 to 952 bytes, and a results file with 64 creatures in it is about 62,000. */
+   Real creatures are 721 to 994 bytes, and a results file with 64 creatures in it is about 62,000. */
 const LIMITS = { creature: { ending: '.kilo', min: 256, max: 2048 }, tournament: { ending: '.kilocup', min: 256, max: 262144 } };
 const HIDDEN = /[\p{Cc}\p{Bidi_Control}]/u; // characters that can make a name read as something else
 const PROGRAM = /\.(exe|msi|scr|com|bat|cmd|ps1|vbs|js|jar|apk|dmg|pkg|app|sh|html?|svg|lnk)\s*\.[^.]*$/i; // like setup.exe.kilo

@@ -45,7 +45,7 @@ function setupPage() {
     ${n ? `<section class="sheet"><h2>Set it up</h2><div class="settings"><label class="fine">Tournament name<input type="text" id="nameIn" maxlength="40" value="${esc(T.name)}" placeholder="The Friday cup" autocomplete="off"></label>
     <label class="fine">Format<select id="formatIn">${Object.entries(Cup.FORMATS).map(([k, f]) => `<option value="${k}" ${T.format === k ? 'selected' : ''}>${f.name}${fits(f) ? '' : ` (${limits(f)})`}</option>`).join('')}</select></label>
     <label class="fine">Each match is<select id="gamesIn">${[[1, 'One bout'], [3, 'Best of three'], [5, 'Best of five']].map(([g, t]) => `<option value="${g}" ${T.games === g ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
-    <p><b>${F.name}.</b> ${F.text}${fits(F) ? ` ${plan(n)}` : ` It ${limits(F)}${n < F.min ? ` creatures, and you have ${n}` : `, and you have ${n}`}.`}</p><p class="fine">The draw is random. Creatures fight on their own, and everyone arrives rested.</p><div class="row"><button class="btn" data-do="start" ${fits(F) ? '' : 'disabled'}>Make the draw</button></div></section>` : ''}`;
+    <p><b>${F.name}.</b> ${F.text}${fits(F) ? ` ${plan(n)}` : ` It ${limits(F)}${n < F.min ? ` creatures, and you have ${n}` : `, and you have ${n}`}.`}</p><p class="fine">The draw is random. Creatures fight on their own, starting with the loadout picked when their file was saved, and everyone arrives rested.</p><div class="row"><button class="btn" data-do="start" ${fits(F) ? '' : 'disabled'}>Make the draw</button></div></section>` : ''}`;
 }
 const PLAY_OFF = 'If creatures finish level for a place that matters, there is a play-off.';
 function plan(n) {
@@ -200,6 +200,8 @@ function stepShow(dt) {
     }
     for (const e of o.events.splice(0)) {
         Stage.boutEvent(e);
+        if (e.e === 'swap')
+            floatText(e.i, `Loadout ${e.to + 1}`, 'soft');
         if (e.e === 'wind')
             $('feed').textContent = `${o.f[e.i].m.name}: ${e.t.name}`;
         if (e.e === 'miss')
