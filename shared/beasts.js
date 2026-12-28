@@ -1473,14 +1473,13 @@ function animate(rig, dt) {
             }
     }
 }
-function dispose(rig) { rig.root.parent && rig.root.parent.remove(rig.root); rig.root.traverse(o => { if (o instanceof T.LineSegments) {
-    o.geometry.dispose();
-    o.material.dispose();
-} if (isMesh(o)) {
+// Materials are left to the garbage collector. Disposing of the last one that uses a shader throws the shader away, and the next
+// creature would wait for it to be made again. There are only a few shaders, shared by every creature.
+function dispose(rig) { rig.root.parent && rig.root.parent.remove(rig.root); rig.root.traverse(o => { if (o instanceof T.LineSegments)
+    o.geometry.dispose(); if (isMesh(o)) {
     if (!isShared(o.geometry))
         o.geometry.dispose();
     o.material.map?.dispose();
     o.material.emissiveMap?.dispose();
-    o.material.dispose();
 } }); }
 export { T, build, animate, setAct, dispose, canvasTex, put, grp, rbox, tube, BALL, CUBE, cyl, M, hsl };
