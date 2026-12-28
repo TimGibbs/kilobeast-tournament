@@ -4,6 +4,7 @@ import * as K from '../rules/index.js';
 import * as Cup from '../rules/cup.js';
 import * as CupView from '../shared/cup-view.js';
 import { esc, pic, keeper } from '../shared/cup-view.js';
+import { distance } from '../shared/range.js';
 import { Stage } from '../shared/scene.js';
 const $ = (id) => document.getElementById(id), body = document.body, KEY = 'kilobeast-tournament-1';
 const blank = () => ({ name: '', format: 'knockout', games: 1, beasts: [], turned: [], cup: null, shown: 0, guest: false, rules: K.RULES });
@@ -165,7 +166,7 @@ async function saveResults() {
 /* ---------- watching a bout ---------- */
 let show = null, speed = 1, acc = 0, uiT = 0, onEnd = null;
 const bar = (f, r) => `<div class="bar ${r}"><div><span>${esc(f.m.name)}</span><span>${f.hp}</span></div><i><b style="width:${f.hp / f.max * 100}%"></b></i><i class="c"><b style="width:${f.charge}%"></b></i></div>`;
-function drawBars(o) { const [a, b] = o.f; $('bars').innerHTML = bar(a, '') + `<div class="t">${Math.max(0, Math.ceil(K.BOUT - o.t))}</div>` + bar(b, 'r'); }
+function drawBars(o) { const [a, b] = o.f; $('bars').innerHTML = bar(a, '') + `<div class="t">${Math.max(0, Math.ceil(K.BOUT - o.t))}</div>` + bar(b, 'r') + distance(o.band); }
 function drawControls() { $('controls').innerHTML = `<div class="under">${[1, 2, 4].map(s => `<button data-sp="${s}" aria-pressed="${speed === s}">${s}x</button>`).join('')}<button data-sp="0">Skip to the result</button></div>`; }
 function floatText(i, t, cls) { const [x, y] = Stage.screenOf(i), b = document.createElement('b'); b.textContent = t; b.className = cls || ''; b.style.left = x + (Math.random() - .5) * 30 + 'px'; b.style.top = y + 'px'; $('floaters').append(b); setTimeout(() => b.remove(), 1000); }
 function watchGame(m, g) {
