@@ -50,7 +50,7 @@ function makeRanch() {
             c.fillStyle = i % 2 ? 'rgba(160,110,30,.10)' : 'rgba(255,255,255,.35)';
             c.fillRect(r() * w, r() * h, 10 + r() * 30, 1.5);
         } }) }), paper = M(C(0xfffaf0), { roughness: .95 }), inkM = M(C(0x24424d)), red = M(C(0xd8433b), { roughness: .6 });
-    const barn = grp(g, -5.6, 0, -7.6);
+    const barn = g.userData.barn = grp(g, -5.6, 0, -7.6);
     barn.rotation.y = .42;
     const back = put(barn, rbox(7.4, 5, .22, .12), man, 0, 2.5, -1.5);
     back.rotation.x = -.12;
@@ -110,7 +110,7 @@ function makeRanch() {
     tree(13.5, -11, 1.6);
     tree(-15, -13, 1.7);
     // odds and ends: recycling bin, mailbox, floppy stepping stones
-    const bin = grp(g, 4.7, 0, -4.4);
+    const bin = grp(g, 6.5, 0, -5.4);
     put(bin, cyl(.62, .46, 1.15, 18), M(C(0x7fa6b5), { metalness: .3, roughness: .45 }), 0, .58, 0);
     put(bin, new T.TorusGeometry(.62, .06, 8, 28), M(C(0x5c8494), { metalness: .4, roughness: .4 }), 0, 1.15, 0, 1, [Math.PI / 2, 0, 0]);
     for (let i = 0; i < 4; i++)
@@ -148,6 +148,162 @@ function makeRanch() {
     }
     return g;
 }
+/* ---------- buildings ----------
+   What a keeper has built. Each one grows with its level, from 1 to 3. */
+const PLOTS = { shed: [0, -6.7, .1], yard: [-3.5, -3, .5], hall: [2.6, -6.4, -.15], pond: [3.1, -2.7, -.1], nursery: [4.5, -5, -.35], statue: [-1.9, -4.8, .2], pool: [.6, -4.6, 0], ring: [5.4, -8.9, -.3], frame: [.4, -9.4, .15] };
+const RAISE = {
+    shed(g, n) {
+        const shell = M(C(0x46627f), { roughness: .5 }), trim = M(C(0xcdd6dd), { metalness: .3, roughness: .4 }), glow = M(C(0x7f9cf0), { emissive: C(0x5a78e0), emissiveIntensity: .5 }), w = 1.9 + n * .3;
+        put(g, rbox(w, .16, 1.7, .07), trim, 0, .08, 0);
+        put(g, rbox(w, 1.6, .14, .07), shell, 0, .84, -.74, 1, [.12, 0, 0]);
+        put(g, rbox(w, .14, 1.9, .06), shell, 0, 1.68, .02, 1, [.24, 0, 0]);
+        for (const s of [-1, 1])
+            put(g, rbox(.12, 1.5, .12, .04), trim, s * (w / 2 - .12), .8, .68);
+        put(g, rbox(w - .5, .24, 1, .1), M(C(0xf2d684), { roughness: 1 }), 0, .26, .05);
+        put(g, BALL, M(C(0xfffaf0)), -w * .22, .44, -.2, [.34, .15, .26]);
+        const moon = put(g, new T.TorusGeometry(.24, .08, 8, 20, 4), glow, 0, 2.15, .1);
+        moon.rotation.z = .9;
+        for (let i = 0; i < n; i++)
+            put(g, BALL, glow, (i - (n - 1) / 2) * .26, 1.44, .92, .07);
+    },
+    yard(g, n) {
+        const cols = [0xd8553b, 0x3f8fc4, 0x57a65a];
+        for (let i = 0; i < n; i++)
+            put(g, rbox(2 - i * .16, .16, 1.4 - i * .1, .06), M(C(cols[i]), { roughness: 1 }), i * .06, .1 + i * .17, 0, 1, [0, i * .16, 0]);
+        const m = grp(g, .1, .02 + n * .17, .1), pale = M(C(0xfffaf0), { roughness: .35 });
+        put(m, BALL, pale, 0, .1, 0, [.26, .2, .4]);
+        put(m, CUBE, M(C(0x24424d)), 0, .29, .16, [.03, .03, .2]);
+        put(m, tube([V(0, .12, .36), V(.2, .05, .7), V(.7, -.1, .75)], [.03, .03, .03], 14, 6), M(C(0x24424d)));
+    },
+    hall(g, n) {
+        const wood = M(C(0x9a6a3e), { roughness: .9 }), cover = M(C(0x8d5bc4), { roughness: .6 }), page = M(C(0xfffaf0), { roughness: .95 }), books = [0xd8433b, 0x3f8fc4, 0xf2b632, 0x57a65a].map(c => M(C(c))), r = KB.rngFrom(3);
+        put(g, rbox(2.3, .14, 1.3, .05), wood, 0, .07, 0);
+        for (const s of [-1, 1])
+            put(g, rbox(.14, 1.7, 1.2, .04), wood, s * 1.05, .9, 0);
+        put(g, rbox(2.1, 1.7, .1, .04), wood, 0, .9, -.5);
+        for (let f = 0; f < 3; f++) {
+            put(g, rbox(2.1, .08, .9, .03), wood, 0, .16 + f * .54, -.05);
+            if (f < n)
+                for (let x = -.88; x < .85;) {
+                    const w = .1 + r() * .1, h = .3 + r() * .14;
+                    put(g, rbox(w, h, .5, .02), books[Math.floor(r() * 4)], x + w / 2, .2 + f * .54 + h / 2, 0);
+                    x += w + .015;
+                }
+        }
+        for (const s of [-1, 1]) {
+            put(g, rbox(1.5, .09, 1.6, .04), cover, s * .64, 2.1, 0, 1, [0, 0, -s * .5]);
+            put(g, rbox(1.4, .1, 1.5, .04), page, s * .62, 2.02, 0, 1, [0, 0, -s * .5]);
+        }
+    },
+    pond(g, n) {
+        const w = 1.7 + n * .35, d = 1.1 + n * .25;
+        put(g, rbox(w + .3, .24, d + .3, .1), M(C(0x35404c), { roughness: .5 }), 0, .1, 0);
+        put(g, rbox(w, .06, d, .03), new T.MeshStandardMaterial({ color: 0x1b6f9c, roughness: .06, metalness: .25, emissive: 0x0f5f8c, emissiveIntensity: .45 }), 0, .22, 0);
+        const logo = put(g, rbox(.42, .05, .24, .02), M(C(0xffe08a), { emissive: C(0xffc83a), emissiveIntensity: .5 }), 0, .28, 0);
+        logo.castShadow = false;
+        g.userData.drift = { o: logo, x: w / 2 - .26, z: d / 2 - .17 };
+        const pad = M(C(0x4fa34a)), pink = M(C(0xff8aa0));
+        for (let i = 0; i < n + 1; i++) {
+            const x = Math.cos(i * 2.2 + .5) * w * .36, z = Math.sin(i * 2.2 + .5) * d * .33;
+            put(g, cyl(.17, .17, .03, 14), pad, x, .27, z);
+            if (i < n)
+                put(g, new T.OctahedronGeometry(.09), pink, x, .34, z);
+        }
+        for (let i = 0; i < 2 + n; i++) {
+            const x = -w / 2 - .22 + (i % 2) * .1, z = -d / 2 + i * .26;
+            put(g, cyl(.025, .03, .8 + (i % 3) * .2, 6), pad, x, .45, z);
+            put(g, cyl(.05, .05, .22, 8), M(C(0x8a5a38)), x, .86 + (i % 3) * .1, z);
+        }
+    },
+    frame(g) {
+        const cols = [0xd8553b, 0xf2b632, 0x3f8fc4, 0x57a65a].map(c => M(C(c), { flatShading: true }));
+        g.scale.setScalar(1.25);
+        [[0, 0, 4], [-1.1, 0, 3], [1.1, 0, 2], [.1, -.9, 1]].forEach(([x, z, h], i) => { for (let y = 0; y < h; y++)
+            put(g, new T.CylinderGeometry(.52, .68, .92, 6), cols[(i + y) % 4], x, .46 + y * .92, z, 1, [0, y * .5 + i, 0]); });
+        put(g, cyl(.04, .04, 1, 6), M(C(0xfffaf0)), 0, 4.1, 0);
+        put(g, rbox(.6, .36, .04, .01), M(C(0xd8433b)), .32, 4.4, 0);
+    },
+    ring(g) {
+        const rope = [0xd8433b, 0xfffaf0, 0x3f8fc4].map(c => M(C(c), { roughness: .6 }));
+        g.scale.setScalar(1.15);
+        put(g, rbox(3.2, .6, 3, .08), M(C(0x35506b)), 0, .3, 0);
+        put(g, rbox(3, .06, 2.8, .03), M(C(0xf2e6c8), { roughness: 1 }), 0, .62, 0);
+        for (const x of [-1.4, 1.4])
+            for (const z of [-1.3, 1.3]) {
+                put(g, cyl(.09, .09, 1.7, 10), M(C(x * z > 0 ? 0xd8433b : 0x3f8fc4)), x, 1.4, z);
+                put(g, BALL, M(C(0xf0b93a)), x, 2.3, z, .13);
+            }
+        rope.forEach((m, i) => { const y = 1.1 + i * .38; for (const z of [-1.3, 1.3])
+            put(g, cyl(.035, .035, 2.8, 6), m, 0, y, z, 1, [0, 0, Math.PI / 2]); for (const x of [-1.4, 1.4])
+            put(g, cyl(.035, .035, 2.6, 6), m, x, y, 0, 1, [Math.PI / 2, 0, 0]); });
+    },
+    pool(g) {
+        const tile = M(C(0xdfeef2), { roughness: .4 });
+        put(g, cyl(1.5, 1.6, .34, 32), tile, 0, .14, 0, [1, 1, .72]);
+        put(g, cyl(1.32, 1.32, .05, 32), new T.MeshStandardMaterial({ color: 0x1a7fc0, roughness: .04, metalness: .2, emissive: 0x0b5f9c, emissiveIntensity: .35 }), 0, .31, 0, [1, 1, .7]);
+        for (const s of [-1, 1])
+            put(g, tube([V(s * .16, .2, .1), V(s * .16, .95, 0), V(s * .16, .95, .3), V(s * .16, .3, .42)], [.035, .035, .035, .035], 18, 7), M(C(0xc9cdd8), { metalness: .7, roughness: .25 }), -1.05, 0, .1, 1, [0, .6, 0]);
+        const duck = grp(g, .5, .38, .1);
+        put(duck, BALL, M(C(0xffd84d)), 0, .04, 0, [.2, .14, .15]);
+        put(duck, BALL, M(C(0xffd84d)), .12, .2, 0, .1);
+        put(duck, new T.ConeGeometry(.04, .1, 6), M(C(0xf2812b)), .23, .19, 0, 1, [0, 0, -Math.PI / 2]);
+    },
+    nursery(g, n) {
+        const box = M(C(0x2f3b48), { roughness: .5 }), vent = M(C(0x55687a), { metalness: .3, roughness: .4 }), nest = M(C(0xc79a55), { roughness: 1 }), on = M(C(0x7fd34f), { emissive: C(0x7fd34f), emissiveIntensity: .8 }), warm = M(C(0xff9a3a), { emissive: C(0xff7a1a), emissiveIntensity: .7 });
+        for (let i = 0; i < n; i++) {
+            put(g, rbox(1.4, .46, 1.1, .06), box, 0, .25 + i * .48, 0);
+            for (let j = 0; j < 4; j++)
+                put(g, CUBE, vent, -.3 + j * .16, .25 + i * .48, .56, [.09, .24, .03]);
+            put(g, BALL, on, .42, .32 + i * .48, .56, .05);
+            put(g, BALL, warm, .56, .32 + i * .48, .56, .05);
+        }
+        const top = grp(g, 0, n * .48 + .06, 0);
+        for (let i = 0; i < 3; i++)
+            put(top, new T.TorusGeometry(.5 - i * .03, .1, 7, 18), nest, 0, .04 + i * .09, 0, 1, [Math.PI / 2, 0, i]);
+        for (let i = 0; i < n; i++)
+            put(top, BALL, M(C([0xfffaf0, 0xbfe3ea, 0xffd9b0][i]), { roughness: .5 }), Math.cos(i * 2.1) * (n > 1 ? .2 : 0), .26, Math.sin(i * 2.1) * (n > 1 ? .2 : 0), [.18, .25, .18]);
+    },
+};
+// A golden cup on a floppy-disk plinth, for the first root champion, with a star for each one since
+function statue(g, wins) {
+    const gold = M(C(0xf0b93a), { metalness: .7, roughness: .25 }), dark = M(C(0x24424d));
+    put(g, rbox(1.1, .5, 1.1, .08), dark, 0, .25, 0);
+    put(g, rbox(.7, .16, .06, .02), M(C(0xfffaf0)), 0, .28, .56);
+    put(g, cyl(.3, .38, .12, 20), gold, 0, .56, 0);
+    put(g, cyl(.08, .12, .4, 12), gold, 0, .8, 0);
+    put(g, cyl(.46, .2, .6, 22), gold, 0, 1.26, 0);
+    for (const s of [-1, 1])
+        put(g, new T.TorusGeometry(.2, .05, 8, 18), gold, s * .48, 1.3, 0);
+    for (let i = 1; i < Math.min(wins, 6); i++)
+        put(g, new T.OctahedronGeometry(.09), gold, (i - 3) * .22, 1.75, 0);
+}
+let works = null, worksKey = '';
+function setRanch(r, champion) {
+    const key = JSON.stringify([r, champion]);
+    if (key === worksKey)
+        return;
+    worksKey = key;
+    if (works) {
+        ranch.remove(works);
+        works.traverse(o => { const m = o; if (!m.isMesh)
+            return; if (m.geometry !== BALL && m.geometry !== CUBE)
+            m.geometry.dispose(); m.material.dispose(); });
+    }
+    works = new T.Group();
+    ranch.add(works);
+    works.userData.at = {};
+    const plot = (k) => { const [x, z, turn] = PLOTS[k], g = grp(works, x, 0, z); g.rotation.y = turn; works.userData.at[k] = g; return g; };
+    for (const k of KB.BUILDING_KEYS) {
+        const n = KB.levelOf(r, k);
+        if (n && k !== 'barn')
+            RAISE[k](plot(k), n);
+    }
+    ranch.userData.barn.scale.setScalar(1 + .16 * KB.levelOf(r, 'barn'));
+    if (champion)
+        statue(plot('statue'), champion);
+}
+function showBuilding(k) { const [x, z] = k === 'barn' ? [-4.4, -5] : PLOTS[k]; burst(x, 1, z, 0xffe08a, 26, 6, .18); if (rig)
+    react('cheer', 1.4); }
 /* ---------- arena ---------- */
 function makeArena() {
     const g = new T.Group(), r = KB.rngFrom(9);
@@ -262,6 +418,19 @@ const PROPS = {
     study(g) { const bk = grp(g, 0, 1.1, 1.5); bk.rotation.x = -.5; for (const s of [-1, 1])
         put(bk, rbox(.8, 1, .1, .04), M(C(0xfffaf0)), s * .4, 0, 0, 1, [0, -s * .25, 0]); put(bk, rbox(1.8, 1.12, .06, .04), M(C(0x8d5bc4)), 0, 0, -.12); return { think: 1 }; },
     lesson(g) { const d = grp(g, 0, 0, 1.9); put(d, cyl(.1, .14, 1, 8), M(C(0x8a5a38)), 0, .5, 0); put(d, rbox(.9, 1, .5, .18), M(C(0xf0bd4f)), 0, 1.3, 0); put(d, cyl(.26, .26, .06, 24), M(C(0xd8433b)), 0, 1.3, -.27, 1, [Math.PI / 2, 0, 0]); return { hit: 1, up: (t, h) => d.rotation.x = h * .5 }; },
+    explore(g) {
+        const f = [0xf2c25a, 0x7fb3d6, 0xd98a72].map(c => M(C(c))), lids = [];
+        for (let i = 0; i < 7; i++) {
+            const a = i / 7 * 6.283, o = grp(g, Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2);
+            o.rotation.y = -a;
+            put(o, rbox(.12, .8, 1.1, .05), f[i % 3], -.1, .42, 0);
+            put(o, rbox(.12, .16, .4, .04), f[i % 3], -.1, .88, -.28);
+            lids.push(put(o, rbox(.1, .7, 1.1, .05), f[i % 3], .1, .36, 0));
+        }
+        const star = put(g, new T.OctahedronGeometry(.24), M(C(0xffe08a), { emissive: C(0xffc83a), emissiveIntensity: .7 }), 0, -1, 0);
+        return { run: .9, up: t => { lids.forEach((l, i) => { l.rotation.z = -.15 - Math.max(0, Math.sin(t * 1.7 - i * .9)) * .6; }); if (t > 1.4)
+                star.position.set(0, .5 + (t - 1.4) * 1.8, 0); star.rotation.y = t * 5; } };
+    },
     eat(g) { put(g, cyl(.5, .34, .24, 20), M(C(0xd8433b)), 0, .12, 1.35); for (let i = 0; i < 9; i++)
         put(g, rbox(.17, .17, .17, .03), M(hsl(i * 47, .65, .6)), Math.cos(i * 2.4) * .24, .28 + (i % 3) * .07, 1.35 + Math.sin(i * 2.4) * .24); return { eat: 1 }; },
 };
@@ -555,6 +724,9 @@ function tick(dt) {
         }
         ranch.userData.clouds.forEach((c, i) => { c.position.x += dt * (.25 + i * .04); if (c.position.x > 62)
             c.position.x = -62; });
+        const d = works?.userData.at.pond?.userData.drift, bounce = (v) => Math.abs(v % 4 - 2) - 1;
+        if (d && !calm)
+            d.o.position.set(bounce(time * .31) * d.x, .28, bounce(time * .43) * d.z);
     }
     const e = Math.min(1, dt * 4.5);
     camAt.lerp(want.p, e);
@@ -608,4 +780,4 @@ function portrait(b) {
     B.dispose(r);
     return snaps[key];
 }
-export const Stage = { init, go, setBeast, perform, skip, react, startBout, endBout, boutEvent, screenOf, portrait, tick, burst, set onFrame(f) { onFrame = f; }, set asleep(v) { asleep = v; }, get rig() { return rig; }, get busy() { return !!job; }, paused: false, dry: false, low: false, snapCam() { camAt.copy(want.p); look.copy(want.l); } };
+export const Stage = { init, go, setBeast, setRanch, showBuilding, perform, skip, react, startBout, endBout, boutEvent, screenOf, portrait, tick, burst, set onFrame(f) { onFrame = f; }, set asleep(v) { asleep = v; }, get rig() { return rig; }, get busy() { return !!job; }, paused: false, dry: false, low: false, snapCam() { camAt.copy(want.p); look.copy(want.l); } };

@@ -18,11 +18,13 @@ function canvasTex(w, h, draw, rep) {
 }
 const hsl = (h, s, l) => new T.Color().setHSL(((h % 360) + 360) % 360 / 360, s, l);
 const css = (c) => '#' + c.getHexString();
-const FAMILY_HUE = { dogear: 28, pixmoth: 312, subwoof: 258, reeltail: 158, brackrab: 8, zipodillo: 204, tabulisk: 46, daemote: 186, kilokoo: 78 };
-// a theme brings its own paint: hue, saturation, lightness, accent, and how much the accent glows
-const THEME_PAINT = { scifi: [200, .16, .7, [176, 1, .5], .9], spooky: [268, .3, .3, [88, .85, .55], .7], knight: [216, .1, .55, [354, .75, .46], 0], frost: [198, .55, .74, [222, .75, .6], .25], volcanic: [12, .22, .2, [22, 1, .52], 1], pirate: [352, .58, .36, [44, .85, .54], 0] };
+const FAMILY_HUE = { dogear: 28, pixmoth: 312, subwoof: 258, reeltail: 158, brackrab: 8, zipodillo: 204, tabulisk: 46, daemote: 186, kilokoo: 78, polygoat: 142, fontelope: 336, hyperlynx: 222, loadstool: 352, inboxer: 32, cachalot: 208 };
+const THEME_PAINT = { scifi: [200, .16, .7, [176, 1, .5], .9], spooky: [268, .3, .3, [88, .85, .55], .7], knight: [216, .1, .55, [354, .75, .46], 0], frost: [198, .55, .74, [222, .75, .6], .25], volcanic: [12, .22, .2, [22, 1, .52], 1], pirate: [352, .58, .36, [44, .85, .54], 0],
+    clockwork: [28, .42, .44, [44, .7, .58], .1], overgrown: [104, .4, .36, [328, .75, .66], .1], arcade: [262, .5, .24, [56, 1, .55], .9], candy: [340, .8, .78, [172, .7, .5], .1], gilded: [44, .8, .52, [350, .75, .42], .1], gooey: [96, .8, .5, [286, .7, .6], .35], halloween: [26, .9, .5, [274, .6, .5], .2] };
+// Halloween is a whole new skin, so its paint goes with the costume.
+const COSTUME_PAINT = { ghost: [220, .25, .88, [26, .95, .55], .2], witch: [280, .42, .3, [104, .8, .5], .5], pumpkin: [25, .92, .5, [48, 1, .55], 1], vampire: [240, .16, .2, [352, .85, .44], .3], mummy: [42, .3, .74, [80, .9, .5], .8], skeleton: [250, .2, .12, [26, 1, .55], .8], stitched: [104, .32, .45, [276, .5, .48], .2] };
 function palette(b) {
-    const sub = KB.subOf(b), paint = THEME_PAINT[sub], j = (b.seed % 97) / 97, h = (paint ? paint[0] : FAMILY_HUE[sub]) + (j - .5) * (paint ? 18 : 56), S = b.strain;
+    const sub = KB.subOf(b), paint = sub === 'halloween' ? COSTUME_PAINT[KB.COSTUMES[b.fam]] : THEME_PAINT[sub], j = (b.seed % 97) / 97, h = (paint ? paint[0] : FAMILY_HUE[sub]) + (j - .5) * (paint ? 18 : 56), S = b.strain;
     let s = .62, l = .5;
     if (S === 'dense') {
         s = .7;
@@ -52,7 +54,7 @@ function palette(b) {
     if (paint) {
         p.accent = hsl(...paint[3]);
         p.shine = paint[4];
-        p.metal = sub === 'knight';
+        p.metal = sub === 'knight' || sub === 'gilded' || sub === 'clockwork';
         if (sub === 'volcanic' || sub === 'spooky')
             p.paper = hsl(h, .2, .72);
     }
@@ -641,10 +643,251 @@ BUILD.kilokoo = (rig, p, b) => {
         }
     }
 };
+// Built from as few triangles as it can get away with, with its wireframe showing.
+BUILD.polygoat = (rig, p, b) => {
+    const r = KB.rngFrom(b.seed), facet = (c) => M(c, { flatShading: true, roughness: .8 }), wool = [p.main, mix(p.main, p.light, .35), mix(p.main, p.dark, .3)].map(facet), pale = facet(p.light), dark = facet(p.dark), horn = facet(p.paper), wire = new T.LineBasicMaterial({ color: p.accent.clone().convertSRGBToLinear() });
+    const edges = (m) => { const l = new T.LineSegments(new T.EdgesGeometry(m.geometry, 1), wire); l.scale.setScalar(1.012); m.add(l); return m; };
+    const lump = (g, size, mat, x, y, z, s = [1, 1, 1]) => edges(put(g, new T.IcosahedronGeometry(size, 0), mat, x, y, z, s, [r() * .4, r() * 6, 0]));
+    const B = rig.body = grp(rig.root, 0, 1.05, 0);
+    lump(B, .62, wool[0], 0, .02, .26, [.95, .95, 1]);
+    lump(B, .6, wool[1], 0, 0, -.34, [.95, .9, 1]);
+    lump(B, .36, pale, 0, -.2, .58, [.9, 1.1, .8]);
+    for (const [x, z] of [[-.32, .42], [.32, .42], [-.32, -.46], [.32, -.46]]) {
+        const g = grp(B, x, -.3, z);
+        put(g, cyl(.19, .11, .56, 5), wool[2], 0, -.2, 0);
+        put(g, cyl(.13, .17, .22, 4), dark, 0, -.63, .02, 1, [0, Math.PI / 4, 0]);
+        rig.legs.push(g);
+    }
+    const H = rig.head = grp(B, 0, .66, .72);
+    put(H, cyl(.24, .36, .5, 5), wool[0], 0, -.26, -.2, 1, [.6, 0, 0]);
+    edges(put(H, new T.DodecahedronGeometry(.4, 0), wool[1], 0, .06, 0, [.92, .95, .95]));
+    edges(put(H, cyl(.17, .3, .46, 5), pale, 0, -.06, .4, [1, 1, .85], [Math.PI / 2 + .15, 0, 0]));
+    put(H, new T.OctahedronGeometry(.09), dark, 0, 0, .64, [1.3, .8, .7]);
+    put(H, new T.ConeGeometry(.12, .36, 4), horn, 0, -.38, .36, [1, 1, .8], [Math.PI - .15, Math.PI / 4, 0]); // beard
+    eyes(rig, H, .22, .14, .29, .14, p, { turn: .5, iris: p.accent, brow: .3 });
+    for (const s of [-1, 1]) {
+        let q = grp(H, s * .2, .34, -.06);
+        q.rotation.set(-.5, 0, -s * .3);
+        for (let i = 0; i < 4; i++) {
+            put(q, cyl(.105 - i * .026, .13 - i * .026, .24, 5), i % 2 ? pale : horn, 0, .1, 0);
+            if (i < 3) {
+                q = grp(q, 0, .2, 0);
+                q.rotation.set(-.55, 0, -s * .12);
+            }
+        } // horns that sweep back
+        const e = grp(H, s * .36, .1, -.06);
+        put(e, new T.ConeGeometry(.11, .36, 4), wool[2], s * .14, -.05, 0, [1, 1, .5], [0, 0, -s * 1.9]);
+        rig.ears.push(e);
+    }
+    const q = grp(B, 0, .3, -.86);
+    rig.tail.push(q);
+    put(q, new T.OctahedronGeometry(.17), pale, 0, .08, -.06, [.8, 1.3, .8], [-.5, 0, 0]);
+};
+// Ink and paper on long legs. Its antlers are a letter, and which one depends on the file.
+BUILD.fontelope = (rig, p, b) => {
+    const letters = canvasTex(256, 256, (g, w, h) => { const r = KB.rngFrom(b.seed); g.fillStyle = css(p.paper); g.fillRect(0, 0, w, h); g.fillStyle = css(p.main); for (let i = 0; i < 46; i++) {
+        g.globalAlpha = .35 + r() * .55;
+        g.font = `${r() < .5 ? 'italic ' : ''}700 ${16 + Math.floor(r() * 26)}px Georgia, serif`;
+        g.fillText('aegkqrsy&RQ'[Math.floor(r() * 11)], r() * w, r() * h);
+    } });
+    const coat = M(new T.Color(0xffffff), { map: letters, roughness: .85 }), plain = M(p.paper, { roughness: .85 }), ink = M(p.ink, { roughness: .35 }), main = M(p.main, { roughness: .6 }), acc = M(p.accent, { roughness: .35, emissive: p.accent, emissiveIntensity: .2 });
+    const B = rig.body = grp(rig.root, 0, 1.02, 0);
+    put(B, lathe([[0, -.78], [.3, -.7], [.4, -.35], [.33, .1], [.42, .5], [0, .74]]), coat, 0, 0, -.02, [.92, 1, 1.02], [Math.PI / 2, 0, 0]);
+    put(B, BALL, main, 0, .24, -.12, [.33, .2, .6]);
+    for (const [x, z] of [[-.23, .44], [.23, .44], [-.23, -.5], [.23, -.5]]) {
+        const g = grp(B, x, -.14, z);
+        put(g, tube([V(0, .1, 0), V(0, -.28, z > 0 ? .03 : -.07), V(0, -.75, 0)], [.17, .085, .06], 12, 10), plain);
+        put(g, tube([V(0, -.4, z > 0 ? .02 : -.04), V(0, -.75, 0)], [.08, .068], 5, 10), ink);
+        put(g, rbox(.26, .07, .3, .03), ink, 0, -.82, .03);
+        rig.legs.push(g);
+    } // every foot has its serif
+    const H = rig.head = grp(B, 0, .7, .64);
+    put(H, tube([V(0, -.72, -.32), V(0, -.4, -.12), V(0, -.06, -.06)], [.32, .2, .17], 14, 14), coat);
+    put(H, tube([V(0, -.62, -.02), V(0, -.38, .06), V(0, -.14, .08)], [.17, .1, .06], 10, 10), main);
+    put(H, BALL, plain, 0, .06, 0, [.27, .27, .32]);
+    put(H, lathe([[0, -.3], [.12, -.26], [.17, 0], [.22, .26], [0, .34]], 18), plain, 0, -.02, .3, [1, 1, .9], [-Math.PI / 2 + .22, 0, 0]);
+    put(H, BALL, ink, 0, -.05, .58, [.1, .075, .07]);
+    put(H, rbox(.12, .04, .5, .02), main, 0, .16, .28, 1, [.32, 0, 0]);
+    eyes(rig, H, .19, .1, .17, .12, p, { turn: .75, iris: p.main, brow: false });
+    for (const s of [-1, 1]) {
+        const e = grp(H, s * .22, .16, -.1);
+        put(e, BALL, plain, s * .2, .04, 0, [.24, .09, .05], [0, 0, s * .35]);
+        put(e, BALL, main, s * .2, .04, .03, [.17, .05, .035], [0, 0, s * .35]);
+        rig.ears.push(e);
+    }
+    // the antlers together make a capital: V, U, Y or H
+    const shape = Math.floor(b.seed / 7) % 4, antlers = grp(H, 0, .24, -.1);
+    antlers.rotation.x = -.18;
+    antlers.scale.setScalar(.78);
+    const serif = (g, x, y, w = .36) => put(g, rbox(w, .065, .13, .03), acc, x, y, 0);
+    for (const s of [-1, 1]) {
+        const path = [[V(s * .1, 0, 0), V(s * .24, .45, 0), V(s * .42, .98, 0)], [V(s * .1, 0, 0), V(s * .32, .2, 0), V(s * .37, .98, 0)], [V(s * .07, 0, 0), V(s * .08, .4, 0), V(s * .42, .98, 0)], [V(s * .16, 0, 0), V(s * .29, .3, 0), V(s * .3, .98, 0)]][shape];
+        put(antlers, tube(path, s < 0 ? [.075, .085, .075] : [.05, .042, .035], 18, 10), ink);
+        serif(antlers, path[2].x, 1.0); // one thick stroke and one thin, as a serif letter has
+    }
+    if (shape === 3)
+        put(antlers, rbox(.62, .06, .08, .03), ink, 0, .55, 0);
+    const q = grp(B, 0, .22, -.74);
+    q.rotation.x = -.35;
+    rig.tail.push(q);
+    put(q, tube([V(0, 0, 0), V(0, .04, -.16), V(0, -.06, -.34)], [.07, .06, .03], 8, 8), plain);
+    put(q, BALL, ink, 0, -.1, -.38, [.07, .12, .07]);
+};
+// A lynx that trails its own chain.
+BUILD.hyperlynx = (rig, p, b) => {
+    const fur = M(new T.Color(0xffffff), { map: hide(p.main, p.dark, b.seed), roughness: .9 }), pale = M(p.light, { roughness: .9 }), acc = M(p.accent, { roughness: .3, emissive: p.accent, emissiveIntensity: .25 }), steel = M(mix(p.light, new T.Color(0xc9d2de), .7), { metalness: .65, roughness: .3 });
+    const B = rig.body = grp(rig.root, 0, .98, 0);
+    put(B, lathe([[0, -.74], [.3, -.66], [.38, -.3], [.31, .1], [.42, .48], [0, .72]]), fur, 0, 0, 0, [.95, 1, 1], [Math.PI / 2, 0, 0]);
+    put(B, BALL, pale, 0, -.06, .5, [.3, .34, .24]);
+    for (const [x, z] of [[-.26, .42], [.26, .42], [-.28, -.44], [.28, -.44]])
+        leg(rig, B, x, -.14, z, .8, z > 0 ? .12 : .14, fur, pale, 1.45);
+    put(B, new T.TorusGeometry(.3, .055, 10, 26), acc, 0, .3, .5, 1, [.9, 0, 0]);
+    const H = rig.head = grp(B, 0, .6, .6);
+    put(H, BALL, fur, 0, .02, 0, [.44, .38, .38]);
+    put(H, BALL, pale, 0, -.12, .28, [.2, .15, .17]);
+    put(H, new T.OctahedronGeometry(.065), M(p.ink), 0, -.05, .45, [1.3, .8, .8]);
+    for (const s of [-1, 1]) {
+        put(H, flat([[0, .12], [.34, -.02], [.24, -.12], [.3, -.26], [0, -.24]], .05), pale, s * .3, -.04, .04, [s, 1, 1], [0, 0, -s * .1]); // ruff
+        for (const y of [-.1, -.15])
+            put(H, cyl(.007, .007, .36, 4), M(p.ink), s * .32, y, .34, 1, [0, 0, s * (1.45 + (y + .12) * 3)]);
+        const e = grp(H, s * .25, .26, -.04);
+        e.rotation.z = -s * .22;
+        put(e, new T.ConeGeometry(.15, .42, 4), fur, 0, .14, 0, [1, 1, .55], [0, Math.PI / 4, 0]);
+        put(e, new T.ConeGeometry(.03, .3, 5), M(p.ink), 0, .44, -.02, 1, [-.12, 0, 0]);
+        rig.ears.push(e);
+    }
+    eyes(rig, H, .19, .08, .28, .13, p, { turn: .4, iris: p.accent, brow: .32 });
+    let q = grp(B, 0, .14, -.68);
+    q.rotation.x = .75;
+    for (let i = 0; i < 6; i++) {
+        rig.tail.push(q);
+        const g = put(q, new T.TorusGeometry(.115, .036, 8, 18), i === 5 ? acc : steel, 0, 0, -.12, [.72, 1.25, 1], [Math.PI / 2, i % 2 ? Math.PI / 2 : 0, 0]);
+        g.rotation.order = 'YXZ';
+        g.rotation.set(Math.PI / 2, 0, 0);
+        if (i % 2)
+            g.rotation.set(0, Math.PI / 2, Math.PI / 2);
+        if (i < 5) {
+            q = grp(q, 0, 0, -.2);
+            q.rotation.x = .14;
+        }
+    }
+};
+// A mushroom that waits. The ring over its cap is never finished.
+BUILD.loadstool = (rig, p, b) => {
+    const r = KB.rngFrom(b.seed), stem = M(new T.Color(0xffffff), { map: hide(p.paper, p.light, b.seed), roughness: .95 }), cap = M(p.main, { roughness: .45 }), gill = M(p.light, { roughness: 1 }), spot = M(p.paper, { roughness: .8 }), dark = M(p.dark);
+    const B = rig.body = grp(rig.root, 0, .72, 0);
+    put(B, lathe([[0, -.5], [.44, -.46], [.52, -.2], [.4, .2], [.33, .55], [0, .6]]), stem, 0, 0, 0);
+    put(B, new T.TorusGeometry(.42, .07, 8, 28), gill, 0, .16, 0, [1, 1, .6], [Math.PI / 2, 0, 0]);
+    for (const s of [-1, 1])
+        leg(rig, B, s * .24, -.38, .06, .3, .13, stem, dark, 1.5);
+    for (const s of [-1, 1]) {
+        const a = grp(B, s * .42, .08, .06);
+        put(a, tube([V(0, 0, 0), V(s * .16, -.12, .08), V(s * .18, -.3, .16)], [.075, .07, .09], 10, 8), stem);
+        rig.arms.push(a);
+    }
+    const H = rig.head = grp(B, 0, .52, .02);
+    eyes(rig, H, .16, -.14, .34, .13, p, { turn: .3, iris: p.main, brow: false });
+    put(H, tube([V(-.08, -.34, .42), V(0, -.38, .44), V(.08, -.34, .42)], [.016, .02, .016], 8, 6), M(p.ink));
+    put(H, lathe([[0, .72], [.3, .68], [.66, .42], [.86, .06], [.8, -.03], [.4, .02], [0, .04]], 36), cap);
+    put(H, cyl(.78, .34, .1, 30), gill, 0, -.03, 0);
+    for (let i = 0; i < 9; i++) {
+        const a = i * 2.4 + r(), k = .3 + (i / 9) * .95, rad = Math.sin(k) * .84, y = Math.cos(k) * .69 + .02;
+        put(H, BALL, spot, Math.cos(a) * rad, y, Math.sin(a) * rad, [.09 + r() * .06, .04, .09 + r() * .06], [Math.sin(a) * k, 0, -Math.cos(a) * k]);
+    }
+    rig.halo = grp(H, 0, 1.0, 0);
+    for (let i = 0; i < 9; i++) {
+        const a = i / 10 * 6.283, c = mix(p.dark, p.accent, i / 8);
+        put(rig.halo, rbox(.08, .07, .17, .03), M(c, { emissive: c, emissiveIntensity: .2 + i * .08 }), Math.sin(a) * .34, 0, Math.cos(a) * .34, 1, [0, a, 0]).castShadow = false;
+    }
+    rig.ears.push(grp(H));
+};
+// A boxer, in the box it came in.
+BUILD.inboxer = (rig, p, b) => {
+    const card = canvasTex(256, 256, (g, w, h) => { const c = mix(p.main, new T.Color(0xc79a62), .5); g.fillStyle = css(c); g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(70,40,10,.12)'; for (let y = 0; y < h; y += 9)
+        g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(w * .43, 0, w * .14, h); g.strokeStyle = css(p.ink); g.lineWidth = 6; g.strokeRect(24, 150, 74, 52); g.beginPath(); g.moveTo(24, 150); g.lineTo(61, 182); g.lineTo(98, 150); g.stroke(); });
+    const box = M(new T.Color(0xffffff), { map: card, roughness: .95, ...DBL }), fur = M(new T.Color(0xffffff), { map: hide(mix(p.main, p.dark, .35), p.dark, b.seed, 'fur'), roughness: .95 }), pale = M(p.paper, { roughness: .9 }), dark = M(p.dark), glove = M(p.accent, { roughness: .3 }), white = M(new T.Color(0xfffaf0));
+    const B = rig.body = grp(rig.root, 0, 1.0, 0);
+    put(B, rbox(1.14, .92, .92, .05), box, 0, -.06, 0);
+    for (const s of [-1, 1]) {
+        put(B, rbox(.44, .035, .9, .015), box, s * .74, .42, 0, 1, [0, 0, s * .45]);
+        put(B, rbox(1.08, .035, .3, .015), box, 0, .44, s * .56, 1, [-s * .55, 0, 0]);
+    }
+    put(B, lathe([[0, 0], [.4, 0], [.42, .3], [.28, .55], [0, .6]]), fur, 0, .2, 0);
+    put(B, BALL, pale, 0, .5, .24, [.2, .2, .14]);
+    for (const s of [-1, 1])
+        leg(rig, B, s * .3, -.42, .04, .56, .15, fur, dark, 1.45);
+    for (const s of [-1, 1]) {
+        const a = grp(B, s * .5, .46, .12);
+        put(a, tube([V(0, 0, 0), V(s * .24, -.12, .12), V(s * .2, -.04, .42)], [.13, .11, .1], 12, 10), fur);
+        put(a, cyl(.13, .13, .12, 16), white, s * .2, -.02, .44, 1, [Math.PI / 2, 0, 0]);
+        put(a, BALL, glove, s * .18, .02, .62, [.21, .22, .23]);
+        put(a, BALL, glove, s * .02, .08, .58, [.09, .1, .13]);
+        rig.arms.push(a);
+    }
+    const H = rig.head = grp(B, 0, 1.02, .1);
+    put(H, rbox(.66, .58, .54, .22), fur);
+    put(H, rbox(.42, .3, .3, .13), pale, 0, -.12, .3);
+    put(H, BALL, M(p.ink), 0, 0, .46, [.1, .07, .06]);
+    for (const s of [-1, 1])
+        put(H, BALL, pale, s * .11, -.19, .4, [.13, .12, .1]);
+    rig.jaw = grp(H, 0, -.28, .2);
+    put(rig.jaw, rbox(.34, .1, .3, .05), dark, 0, 0, .1);
+    for (const s of [-1, 1])
+        put(rig.jaw, new T.ConeGeometry(.03, .09, 6), white, s * .1, .07, .22);
+    eyes(rig, H, .18, .12, .24, .12, p, { turn: .2, iris: p.accent, brow: .4 });
+    for (const s of [-1, 1]) {
+        const e = grp(H, s * .27, .25, -.06);
+        put(e, flat([[0, 0], [.2, .04], [.16, -.2]], .05), dark, 0, 0, 0, [s, 1, 1]);
+        rig.ears.push(e);
+    }
+    const q = grp(B, 0, .3, -.5);
+    rig.tail.push(q);
+    put(q, BALL, fur, 0, .04, -.05, [.08, .08, .14]);
+};
+// A whale the size of everything you forgot to delete. It swims through the air, and files show through its side.
+BUILD.cachalot = (rig, p, b) => {
+    rig.hover = .32;
+    const r = KB.rngFrom(b.seed), skin = M(new T.Color(0xffffff), { map: hide(p.main, p.dark, b.seed), roughness: .55 }), pale = M(p.light, { roughness: .7 }), dark = M(p.dark, { roughness: .5 }), acc = M(p.accent, { roughness: .3, emissive: p.accent, emissiveIntensity: .35 }), white = M(new T.Color(0xfffaf0));
+    const B = rig.body = grp(rig.root, 0, 1.12, 0);
+    put(B, lathe([[0, -1.25], [.16, -1.2], [.36, -.7], [.56, -.1], [.6, .4], [0, .55]]), skin, 0, 0, -.1, [1, 1, 1], [Math.PI / 2, 0, 0]);
+    put(B, BALL, pale, 0, -.2, .0, [.46, .42, .8]);
+    for (let i = 0; i < 5; i++) {
+        const x = (i - 2) * .16;
+        put(B, tube([V(x, -.5, .5), V(x * 1.05, -.63, .0), V(x * .8, -.48, -.5)], [.012, .018, .01], 10, 5), dark).castShadow = false;
+    }
+    for (const s of [-1, 1]) {
+        const a = grp(B, s * .5, -.2, .15);
+        put(a, BALL, dark, s * .3, -.08, -.06, [.4, .07, .2], [0, s * .5, -s * .35]);
+        rig.arms.push(a);
+        for (let i = 0; i < 4; i++)
+            put(B, rbox(.04, .17, .13, .015), i % 2 ? white : acc, s * (.55 - i * .035), .1 + (i % 2) * .1, .0 - i * .19, 1, [(r() - .5) * .8, s * (.1 + i * .05), 0]);
+    } // what it swallowed
+    const H = rig.head = grp(B, 0, .04, .5);
+    put(H, rbox(1.14, .98, .96, .36), skin, 0, .1, .22);
+    put(H, BALL, dark, 0, .59, .3, [.12, .03, .16]);
+    rig.jaw = grp(H, 0, -.32, .1);
+    put(rig.jaw, rbox(.86, .16, .9, .08), pale, 0, -.05, .24);
+    for (let i = 0; i < 4; i++)
+        for (const s of [-1, 1])
+            put(rig.jaw, new T.ConeGeometry(.032, .1, 6), white, s * .34, .06, .06 + i * .19);
+    eyes(rig, H, .36, .16, .62, .15, p, { turn: .5, iris: p.accent, brow: .1 });
+    const spout = grp(H, 0, .6, .3);
+    for (const s of [-1, 0, 1])
+        put(spout, tube([V(0, 0, 0), V(s * .06, .24, 0), V(s * .24, .34 - Math.abs(s) * .08, 0)], [.05, .045, .015], 10, 7), acc).castShadow = false;
+    rig.ears.push(spout);
+    let q = grp(B, 0, .04, -1.2);
+    q.rotation.x = .75;
+    rig.tail.push(q);
+    put(q, tube([V(0, 0, .16), V(0, .02, -.2), V(0, .06, -.46)], [.19, .14, .09], 10, 12), skin);
+    q = grp(q, 0, .06, -.4);
+    rig.tail.push(q);
+    for (const s of [-1, 1])
+        put(q, BALL, dark, s * .3, 0, -.12, [.38, .06, .2], [0, s * .5, s * .15]);
+};
 /* ---------- subtype dress: a feature borrowed from another creature, or a theme's costume ----------
    Head tops and backs sit in different places on each body: [x, y, z, size] and [x, y, z, size, how far it faces backwards]. */
-const TOP = { dogear: [0, .46, .02, .8], pixmoth: [0, .34, 0, .82], subwoof: [0, .33, 0, 1], reeltail: [0, .36, .02, .8], brackrab: [0, .27, -.38, 1.05], zipodillo: [0, .42, 0, .72], tabulisk: [0, .43, .02, 1.05], daemote: [0, .47, 0, .95], kilokoo: [0, .4, -.04, .8] };
-const BACK = { dogear: [0, .5, -.35, .8, 0], pixmoth: [0, -.05, -.34, .7, 1], subwoof: [0, .66, -.3, 1, 0], reeltail: [0, .3, -.36, .85, .75], brackrab: [0, .46, -.32, .85, .5], zipodillo: [0, .7, -.42, .8, .35], tabulisk: [0, .42, -.5, 1, 1], daemote: [0, .12, -.46, .85, 1], kilokoo: [0, .18, -.5, .75, .8] };
+const TOP = { dogear: [0, .46, .02, .8], pixmoth: [0, .34, 0, .82], subwoof: [0, .33, 0, 1], reeltail: [0, .36, .02, .8], brackrab: [0, .27, -.38, 1.05], zipodillo: [0, .42, 0, .72], tabulisk: [0, .43, .02, 1.05], daemote: [0, .47, 0, .95], kilokoo: [0, .4, -.04, .8], polygoat: [0, .36, -.1, .82], fontelope: [0, .3, -.08, .68], hyperlynx: [0, .34, -.06, .8], loadstool: [0, .72, 0, .8], inboxer: [0, .34, -.04, .85], cachalot: [0, .62, .22, .95] };
+const BACK = { dogear: [0, .5, -.35, .8, 0], pixmoth: [0, -.05, -.34, .7, 1], subwoof: [0, .66, -.3, 1, 0], reeltail: [0, .3, -.36, .85, .75], brackrab: [0, .46, -.32, .85, .5], zipodillo: [0, .7, -.42, .8, .35], tabulisk: [0, .42, -.5, 1, 1], daemote: [0, .12, -.46, .85, 1], kilokoo: [0, .18, -.5, .75, .8], polygoat: [0, .6, -.3, .95, 0], fontelope: [0, .42, -.4, .75, 0], hyperlynx: [0, .42, -.3, .75, 0], loadstool: [0, .1, -.42, .7, 1], inboxer: [0, .1, -.5, .85, 1], cachalot: [0, .56, -.5, .85, .12] };
 function dress(rig, p, b) {
     const sub = KB.subOf(b);
     if (sub === b.fam)
@@ -766,6 +1009,278 @@ function dress(rig, p, b) {
                 f.rotation.y = -s * .3;
                 sway.push([f, 0]);
             }
+        },
+        polygoat() {
+            const f = (c) => M(c, { flatShading: true }), a = f(p.dark), c = f(p.accent);
+            for (const s of [-1, 1]) {
+                let q = grp(H, s * .28, -.06, -.02);
+                q.rotation.set(-.4, 0, -s * .4);
+                for (let i = 0; i < 3; i++) {
+                    put(q, cyl(.1 - i * .035, .135 - i * .035, .26, 5), i % 2 ? c : a, 0, .1, 0);
+                    if (i < 2) {
+                        q = grp(q, 0, .21, 0);
+                        q.rotation.x = -.6;
+                    }
+                }
+            }
+            for (let i = 0; i < 4; i++)
+                put(K, new T.TetrahedronGeometry(.24 - i * .025), i % 2 ? c : a, (i % 2 - .5) * .12, .08, .32 - i * .24, 1, [i, i * 1.7, .6]);
+        },
+        fontelope() {
+            for (const s of [-1, 1]) {
+                put(H, tube([V(s * .12, -.1, 0), V(s * .2, .24, 0), V(s * .36, .6, 0)], s < 0 ? [.07, .075, .065] : [.05, .04, .032], 14, 8), black);
+                put(H, rbox(.3, .06, .12, .025), acc, s * .36, .62, 0);
+            }
+            const g = grp(K, 0, .02, 0);
+            g.rotation.x = up * Math.PI / 2;
+            for (const x of [.02, .17])
+                put(g, rbox(.07, .72, .08, .025), black, x, .34, 0);
+            put(g, rbox(.32, .07, .08, .025), black, .06, .7, 0);
+            put(g, cyl(.19, .19, .09, 22), acc, -.08, .53, 0, 1, [Math.PI / 2, 0, 0]);
+        },
+        hyperlynx() {
+            for (const s of [-1, 1]) {
+                put(H, new T.ConeGeometry(.15, .4, 4), main, s * .3, .06, -.02, [1, 1, .55], [0, Math.PI / 4, -s * .25]);
+                put(H, new T.ConeGeometry(.03, .28, 5), black, s * .37, .34, -.02, 1, [0, 0, -s * .25]);
+            }
+            for (let i = 0; i < 6; i++)
+                put(K, new T.TorusGeometry(.12, .036, 8, 16), i % 2 ? acc : metal, Math.sin(i * 1.1) * .06, .08, .42 - i * .17, [1, 1.3, 1], i % 2 ? [Math.PI / 2, 0, 0] : [0, Math.PI / 2, Math.PI / 2]);
+        },
+        loadstool() {
+            const top = (g, x, y, z, s) => { const m = grp(g, x, y, z); m.scale.setScalar(s); put(m, cyl(.1, .13, .34, 12), white, 0, .1, 0); put(m, new T.SphereGeometry(.36, 22, 8, 0, 6.283, 0, 1.5), acc, 0, .2, 0, [1, .8, 1]); for (let i = 0; i < 5; i++)
+                put(m, BALL, white, Math.cos(i * 1.3) * .22, .4, Math.sin(i * 1.3) * .22, [.06, .03, .06]); return m; };
+            top(H, 0, -.06, -.02, 1.15);
+            for (let i = 0; i < 4; i++)
+                top(K, [-.2, .18, 0, .1][i], 0, [.2, .08, -.2, -.42][i], [.6, .8, .7, .45][i]);
+        },
+        inboxer() {
+            put(H, new T.TorusGeometry(.42, .075, 10, 30), acc, 0, -.12, -.02, [1.05, 1.05, 1.5], [Math.PI / 2, 0, 0]);
+            const g = grp(K, 0, .14, 0);
+            put(g, rbox(.66, .3, .52, .04), M(new T.Color(0xc79a62), { roughness: 1 }));
+            put(g, rbox(.12, .32, .54, .02), light);
+            put(g, rbox(.5, .03, .34, .01), white, .03, .18, 0, 1, [0, .3, 0]);
+            put(g, cyl(.06, .06, .03, 14), acc, .03, .21, 0);
+        },
+        cachalot() {
+            for (const s of [-1, 0, 1])
+                put(H, tube([V(0, -.06, 0), V(s * .06, .28, 0), V(s * .28, .4 - Math.abs(s) * .1, 0)], [.06, .055, .015], 10, 8), acc);
+            put(K, flat([[-.34, 0], [.3, 0], [.12, .24], [-.24, .5]], .07), dark, -.035, 0, 0, 1, [0, -Math.PI / 2, 0]);
+            for (const s of [-1, 1])
+                put(K, BALL, main, s * .4, -.02, -.1, [.28, .05, .15], [0, s * .5, -s * .3]);
+        },
+        clockwork() {
+            const gear = (g, rad, m, y) => { put(g, cyl(rad, rad, .08, 20), m, 0, y, 0); for (let i = 0; i < 8; i++)
+                put(g, rbox(.1, .08, .12, .02), m, Math.cos(i * .785) * rad * 1.08, y, Math.sin(i * .785) * rad * 1.08, 1, [0, -i * .785, 0]); };
+            const o = rig.spin = grp(H, 0, .02, 0);
+            gear(o, .36, brass, 0);
+            gear(o, .22, dark, .1);
+            put(o, BALL, acc, 0, .17, 0, .08);
+            const w = grp(K, 0, .1, 0);
+            put(w, cyl(.05, .05, .4, 10), brass, 0, .1, 0);
+            for (const s of [-1, 1])
+                put(w, new T.TorusGeometry(.15, .045, 8, 20), brass, s * .16, .4, 0);
+            sway.push([w, 0]);
+        },
+        overgrown() {
+            const leafy = M(new T.Color(0x5fae45), { roughness: .8 }), leaf = (g, x, y, z, a, s = 1) => put(g, BALL, leafy, x, y, z, [.12 * s, .035, .22 * s], [.4, a, 0]);
+            for (let i = 0; i < 9; i++)
+                leaf(H, Math.sin(i * .7) * .34, -.03 + (i % 2) * .05, Math.cos(i * .7) * .32, i * .7);
+            put(H, tube([V(0, 0, 0), V(.03, .2, 0), V(-.02, .36, .02)], [.03, .025, .02], 8, 6), leafy);
+            for (let i = 0; i < 6; i++)
+                put(H, BALL, acc, Math.cos(i * 1.047) * .13, .42 + Math.sin(i * 1.047) * .13, .02, [.09, .09, .04]);
+            put(H, BALL, brass, 0, .42, .05, .075);
+            put(K, tube([V(-.1, .05, .5), V(.14, .1, .2), V(-.12, .1, -.1), V(.1, .05, -.42)], [.035, .045, .045, .02], 22, 6), dark);
+            for (let i = 0; i < 8; i++)
+                leaf(K, (i % 2 ? 1 : -1) * .16, .1, .42 - i * .12, i % 2 ? 1.2 : -1.2, .9);
+            put(K, BALL, acc, .06, .18, 0, .09);
+        },
+        arcade() {
+            put(H, rbox(.62, .16, .5, .06), black, 0, .02, 0);
+            put(H, cyl(.035, .035, .36, 10), metal, 0, .24, 0, 1, [0, 0, -.14]);
+            put(H, BALL, M(new T.Color(0xe0353a), { roughness: .2 }), .05, .46, 0, .13);
+            for (const s of [-1, 1])
+                put(H, cyl(.06, .06, .06, 14), acc, s * .21, .11, .13);
+            const g = grp(K, 0, .12, 0);
+            put(g, rbox(.8, .2, .66, .05), black);
+            put(g, rbox(.66, .03, .52, .01), M(new T.Color(0x14243c), { roughness: .15 }), 0, .1, 0);
+            ['0100010', '0011100', '0110110', '1111111', '1011101', '0101010'].forEach((row, y) => [...row].forEach((on, x) => { if (on === '1')
+                put(g, CUBE, acc, (x - 3) * .075, .125, (y - 2.5) * .075, [.07, .02, .07]); }));
+        },
+        candy() {
+            const pink = M(new T.Color(0xff8fb8), { roughness: .3 }), cream = M(new T.Color(0xfff3e2), { roughness: .4 });
+            for (let i = 0; i < 4; i++)
+                put(H, new T.TorusGeometry(.32 - i * .085, .1 - i * .01, 10, 24), i % 2 ? cream : pink, 0, -.02 + i * .12, 0, 1, [Math.PI / 2 + .06, 0, 0]);
+            put(H, BALL, M(new T.Color(0xd8213b), { roughness: .15 }), 0, .46, 0, .11);
+            for (let i = 0; i < 12; i++)
+                put(H, CUBE, [acc, brass, white][i % 3], Math.cos(i * 2.4) * .3, .06 + (i % 3) * .1, Math.sin(i * 2.4) * .3, [.03, .03, .09], [i, i * 2, 0]);
+            const g = grp(K, 0, 0, 0);
+            g.rotation.x = up * Math.PI / 2 - .2;
+            put(g, cyl(.03, .03, .62, 8), white, 0, .28, 0);
+            for (let i = 0; i < 4; i++)
+                put(g, new T.TorusGeometry(.27 - i * .075, .05, 10, 26), i % 2 ? cream : acc, 0, .82, 0);
+            sway.push([g, 0]);
+        },
+        gilded() {
+            const gold = M(new T.Color(0xf4bd3c), { metalness: .8, roughness: .2 });
+            put(H, new T.CylinderGeometry(.38, .33, .2, 24, 1, true), M(new T.Color(0xf4bd3c), { metalness: .8, roughness: .2, ...DBL }), 0, .06, 0);
+            for (let i = 0; i < 7; i++) {
+                const a = i * .8976;
+                put(H, new T.ConeGeometry(.1, .24, 4), gold, Math.cos(a) * .37, .24, Math.sin(a) * .37);
+                put(H, BALL, i % 2 ? acc : white, Math.cos(a) * .38, .38, Math.sin(a) * .38, .045);
+            }
+            const r = KB.rngFrom(b.seed);
+            for (let i = 0; i < 20; i++) {
+                const a = r() * 6.283, d = r() * .4;
+                put(K, cyl(.13, .13, .035, 16), gold, Math.cos(a) * d, .04 + (.4 - d) * .7 * r(), Math.sin(a) * d, 1, [r() - .5, 0, r() - .5]);
+            }
+        },
+        gooey() {
+            const goo = M(p.main, { transparent: true, opacity: .78, roughness: .05, emissive: p.main, emissiveIntensity: .25 });
+            put(H, new T.SphereGeometry(.44, 24, 10, 0, 6.283, 0, 1.5), goo, 0, -.2, 0, [1.05, .85, 1.02]);
+            put(K, BALL, goo, 0, 0, 0, [.46, .2, .5]);
+            for (let i = 0; i < 8; i++) {
+                const a = i * .785, l = .14 + (i * 7 % 5) * .05;
+                put(H, tube([V(Math.cos(a) * .43, -.16, Math.sin(a) * .42), V(Math.cos(a) * .47, -.16 - l * .6, Math.sin(a) * .46), V(Math.cos(a) * .46, -.16 - l, Math.sin(a) * .45)], [.07, .05, .065], 8, 8), goo).castShadow = false;
+                put(K, BALL, goo, Math.cos(a) * .42, -.03, Math.sin(a) * .46, [.12, .13, .12]);
+            }
+            for (let i = 0; i < 4; i++)
+                put(i % 2 ? H : K, BALL, acc, (i - 1.5) * .12, .14 + (i % 2) * .04, .05, .05 + (i % 3) * .02);
+        },
+        halloween() {
+            const pumpkin = M(new T.Color(0xf07c1c), { roughness: .5 }), lit = M(new T.Color(0xffd23c), { emissive: new T.Color(0xffb01c), emissiveIntensity: .9 }), leafy = M(new T.Color(0x4f8a35)), bone = M(new T.Color(0xf6efdc), { roughness: .6 }), cloth = M(new T.Color(0xf4f1ff), { roughness: 1, ...DBL }), linen = M(new T.Color(0xe9dcb8), { roughness: 1 }), hat = M(new T.Color(0x2b2038), { roughness: .8, ...DBL });
+            const jack = (g, x, y, z, s, lean = 0) => {
+                const o = grp(g, x, y, z);
+                o.scale.setScalar(s);
+                o.rotation.x = lean; // ribs, a stalk, and a face that is lit from the inside
+                for (let i = 0; i < 9; i++) {
+                    const a = i * .698;
+                    put(o, BALL, pumpkin, Math.sin(a) * .17, 0, Math.cos(a) * .17, [.2, .3, .2]);
+                }
+                put(o, tube([V(0, .22, 0), V(.02, .36, 0), V(.1, .43, 0)], [.06, .045, .05], 8, 7), leafy);
+                for (const e of [-1, 1])
+                    put(o, flat([[-.075, -.05], [.075, -.05], [0, .09]], .05), lit, e * .13, .05, .335, 1, [0, e * .3, 0]);
+                put(o, flat([[-.2, .03], [-.1, -.02], [-.06, .03], [0, -.03], [.06, .03], [.1, -.02], [.2, .03], [.1, -.1], [-.1, -.1]], .05), lit, 0, -.08, .335);
+                return o;
+            };
+            const costume = {
+                ghost() {
+                    put(H, new T.SphereGeometry(.46, 26, 12, 0, 6.283, 0, 1.45), cloth, 0, -.24, -.06, [1.08, 1.05, 1.05]);
+                    for (let i = 0; i < 11; i++) {
+                        const a = i * .571;
+                        put(H, tube([V(Math.sin(a) * .44, -.26, Math.cos(a) * .42 - .06), V(Math.sin(a) * .5, -.4 - (i % 3) * .05, Math.cos(a) * .47 - .06)], [.12, .07], 6, 8), cloth, 0, 0, 0);
+                    }
+                    for (const e of [-1, 1])
+                        put(H, BALL, black, e * .15, .17, .2, [.07, .1, .05], [-.6, 0, 0]);
+                    put(H, BALL, black, 0, .03, .38, [.05, .07, .04]);
+                    put(K, new T.SphereGeometry(.5, 24, 10, 0, 6.283, 0, 1.5), cloth, 0, -.12, 0, [.95, .5, 1.1]);
+                    for (let i = 0; i < 12; i++) {
+                        const a = i * .5236;
+                        put(K, BALL, cloth, Math.sin(a) * .46, -.14, Math.cos(a) * .52, [.14, .16 + (i % 2) * .06, .14]);
+                    }
+                    jack(K, 0, .28, 0, .5, up * Math.PI / 2);
+                },
+                witch() {
+                    const o = grp(H, 0, .02, -.04);
+                    o.rotation.set(-.14, 0, .1);
+                    put(o, cyl(.62, .66, .045, 30), hat);
+                    put(o, cyl(.22, .38, .36, 22), hat, 0, .19, 0);
+                    put(o, cyl(.39, .4, .1, 22), acc, 0, .07, 0);
+                    put(o, rbox(.17, .15, .05, .02), brass, 0, .08, .39);
+                    const tip = grp(o, 0, .36, 0);
+                    tip.rotation.z = -.4;
+                    put(tip, cyl(.1, .22, .3, 18), hat, 0, .12, 0);
+                    put(tip, new T.ConeGeometry(.1, .28, 14), hat, .05, .36, 0, 1, [0, 0, -.6]);
+                    const g = grp(K, 0, .1, 0);
+                    g.rotation.y = .35;
+                    put(g, cyl(.035, .035, 1.2, 8), M(new T.Color(0x8a5a32)), 0, 0, .1, 1, [Math.PI / 2, 0, 0]);
+                    for (let i = 0; i < 9; i++)
+                        put(g, new T.ConeGeometry(.05, .5, 5), M(new T.Color(0xd2a048)), Math.cos(i * .7) * .07, Math.sin(i * .7) * .07, -.66, 1, [Math.PI / 2 + Math.sin(i * .7) * .2, 0, Math.cos(i * .7) * .2]);
+                    put(g, new T.TorusGeometry(.09, .03, 8, 16), acc, 0, 0, -.46);
+                },
+                pumpkin() {
+                    for (let i = 0; i < 9; i++) {
+                        const a = i * .698;
+                        put(H, BALL, pumpkin, Math.sin(a) * .22, -.06, Math.cos(a) * .22, [.2, .17, .24], [0, a, 0]);
+                    }
+                    put(H, tube([V(0, .06, 0), V(.02, .3, 0), V(.14, .42, .02)], [.1, .065, .08], 10, 8), leafy);
+                    for (const e of [-1, 1])
+                        put(H, BALL, leafy, e * .2, .13, .05, [.2, .035, .13], [0, e * .4, e * .25]);
+                    jack(K, 0, .2, .1, .85, up * Math.PI / 2 - .1);
+                    jack(K, .34, .08, -.28, .45, up * Math.PI / 2);
+                    jack(K, -.34, .08, -.2, .4, up * Math.PI / 2);
+                },
+                vampire() {
+                    put(H, new T.SphereGeometry(.42, 24, 10, 0, 6.283, 0, 1.4), black, 0, -.2, -.05, [1.02, .72, 1]);
+                    put(H, flat([[-.2, 0], [.2, 0], [0, -.2]], .05), black, 0, -.05, .33, 1, [-.35, 0, 0]);
+                    const red = M(p.accent, { roughness: .6, ...DBL }), cape = M(new T.Color(0x17141f), { roughness: .8, ...DBL }), g = grp(K, 0, 0, 0);
+                    g.rotation.x = up * Math.PI / 2;
+                    for (const e of [-1, 1]) {
+                        put(g, flat([[0, 0], [.52, .1], [.44, .5], [.16, .28]], .03), red, 0, .1, .02, [e, 1, 1], [-.2, e * .5, 0]);
+                        put(g, flat([[0, 0], [.56, .1], [.47, .55], [.15, .31]], .03), cape, 0, .1, -.03, [e, 1, 1], [-.2, e * .5, 0]);
+                    }
+                    const q = grp(g, 0, .14, -.06);
+                    q.rotation.x = .5;
+                    for (let i = -2; i <= 2; i++) {
+                        put(q, flat([[-.16, 0], [.16, 0], [.26, -.86], [0, -.74], [-.26, -.86]], .03), cape, i * .22, 0, -Math.abs(i) * -.05, 1, [0, 0, i * .13]);
+                        put(q, flat([[-.14, 0], [.14, 0], [.23, -.78], [0, -.68], [-.23, -.78]], .02), red, i * .22, 0, .04 + Math.abs(i) * .05, 1, [0, 0, i * .13]);
+                    }
+                    put(g, new T.OctahedronGeometry(.09), acc, 0, .2, .14);
+                },
+                mummy() {
+                    for (let i = 0; i < 5; i++)
+                        put(H, new T.TorusGeometry(.42 - i * i * .02, .065, 8, 28), linen, 0, -.16 + i * .085, -.03, [1.04, 1.04, 1], [Math.PI / 2 + (i % 2 ? .13 : -.1), (i % 2 ? .1 : -.12), 0]);
+                    put(H, BALL, linen, 0, .1, -.03, [.33, .18, .33]);
+                    for (let i = 0; i < 6; i++)
+                        put(K, rbox(.86 - Math.abs(i - 2.5) * .08, .07, .17, .03), linen, 0, .02 + (i % 2) * .03, .4 - i * .16, 1, [0, i % 2 ? .2 : -.17, 0]);
+                    for (const e of [-1, 1]) {
+                        let q = grp(e < 0 ? H : K, e * .26, .06, -.32);
+                        for (let i = 0; i < 3; i++) {
+                            put(q, rbox(.13, .03, .24, .01), linen, 0, 0, -.11);
+                            sway.push([q, 0]);
+                            q = grp(q, 0, 0, -.22);
+                            q.rotation.x = -.4;
+                        }
+                    }
+                    put(H, BALL, acc, 0, .14, .32, [.09, .07, .05]);
+                },
+                skeleton() {
+                    put(H, BALL, bone, 0, .02, -.02, [.37, .2, .36]);
+                    for (const e of [-1, 1]) {
+                        put(H, BALL, black, e * .14, .09, .22, [.085, .095, .06]);
+                        put(H, BALL, acc, e * .14, .09, .27, .035);
+                    }
+                    put(H, new T.ConeGeometry(.04, .08, 3), black, 0, .01, .34);
+                    for (let i = 0; i < 5; i++)
+                        put(H, rbox(.055, .07, .04, .01), bone, (i - 2) * .07, -.09, .34 - Math.abs(i - 2) * .02);
+                    for (let i = 0; i < 6; i++) {
+                        const z = .44 - i * .17;
+                        put(K, BALL, bone, 0, .08, z, [.085, .1, .075]);
+                        if (i < 5)
+                            for (const e of [-1, 1])
+                                put(K, tube([V(0, .08, z), V(e * .28, .06, z - .02), V(e * (.48 - i * .03), -.16, z + .03)], [.04, .04, .025], 12, 7), bone);
+                    }
+                },
+                stitched() {
+                    put(H, rbox(.72, .2, .62, .06), black, 0, .02, -.02);
+                    for (let i = 0; i < 6; i++)
+                        put(H, new T.ConeGeometry(.07, .15, 4), black, (i - 2.5) * .125, -.1, .27, 1, [Math.PI, 0, 0]);
+                    for (const e of [-1, 1]) {
+                        put(H, cyl(.055, .055, .24, 10), metal, e * .44, -.3, -.04, 1, [0, 0, Math.PI / 2]);
+                        put(H, cyl(.11, .11, .08, 6), metal, e * .56, -.3, -.04, 1, [0, 0, Math.PI / 2]);
+                    }
+                    put(K, rbox(.52, .05, .6, .02), acc, 0, .03, .02, 1, [0, .2, 0]);
+                    for (let i = 0; i < 7; i++) {
+                        put(K, rbox(.2, .05, .03, .01), black, .27, .07, .28 - i * .095, 1, [0, .2, 0]);
+                        if (i < 6)
+                            put(K, rbox(.2, .05, .03, .01), black, -.27, .07, .22 - i * .095, 1, [0, .2, 0]);
+                    }
+                    for (const e of [-1, 1]) {
+                        put(K, cyl(.035, .05, .4, 8), metal, e * .14, .22, -.42);
+                        put(K, BALL, lit, e * .14, .46, -.42, .08);
+                    }
+                },
+            };
+            costume[KB.COSTUMES[b.fam]]();
         },
         scifi() {
             put(H, new T.SphereGeometry(.4, 24, 10, 0, 6.283, 0, 1.25), metal, 0, -.24, -.02, [1.12, .8, 1.1]);
@@ -1066,7 +1581,10 @@ function animate(rig, dt) {
             }
     }
 }
-function dispose(rig) { rig.root.parent && rig.root.parent.remove(rig.root); rig.root.traverse(o => { if (isMesh(o)) {
+function dispose(rig) { rig.root.parent && rig.root.parent.remove(rig.root); rig.root.traverse(o => { if (o instanceof T.LineSegments) {
+    o.geometry.dispose();
+    o.material.dispose();
+} if (isMesh(o)) {
     if (o.geometry !== BALL && o.geometry !== CUBE)
         o.geometry.dispose();
     if (o.material.map)

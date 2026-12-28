@@ -1,0 +1,150 @@
+// What a keeper builds up over many creatures: the types that will come out for them, the subtypes they can merge in,
+// the buildings in the pasture and the items to add to a merge.
+// Everything here is kept in the save. None of it changes how a bout plays out.
+import { ANY_THEME, FAMILIES, FAM_KEYS, ITEMS, LOAD, RANKS, STUDY_COST, THEMES, clamp, mergeSubs, pick, subName, subOf } from './engine.js';
+const own = (s) => [...(s.beast ? [s.beast] : []), ...s.archive.filter(b => !b.guest)]; // visitors were raised by somebody else
+const topRank = (l) => Math.max(-1, ...l.map(b => b.rank)), rank = (r) => RANKS.indexOf(r), yes = (v) => v ? 1 : 0;
+const GOALS = [
+    { fam: 'reeltail', text: 'Win a cup or an exam.', need: 1, have: s => yes(own(s).some(b => b.cups > 0)) },
+    { fam: 'tabulisk', text: 'Win 20 bouts in cups and exams, counting all your creatures.', need: 20, have: s => s.won || 0 },
+    { fam: 'brackrab', text: 'Reach rank C.', need: 1, have: s => yes(s.best >= rank('C')) },
+    { fam: 'zipodillo', text: 'Move a creature of rank D or higher to the archive.', need: 1, have: s => yes(topRank(s.archive.filter(b => !b.guest)) >= rank('D')) },
+    { fam: 'hyperlynx', text: 'Hatch a creature by merging two others.', need: 1, have: s => yes(own(s).some(b => b.parents)) },
+    { fam: 'loadstool', text: 'Raise a creature until it is 90 weeks old.', need: 90, have: s => Math.max(0, ...own(s).map(b => b.age)) },
+    { fam: 'polygoat', text: 'Take a merged creature to rank B.', need: 1, have: s => yes(topRank(own(s).filter(b => b.parents)) >= rank('B')) },
+    { fam: 'fontelope', text: 'Reach rank A.', need: 1, have: s => yes(s.best >= rank('A')) },
+    { fam: 'inboxer', text: 'Use a sealed envelope in a merge.', need: 1, have: () => 0 },
+    { fam: 'cachalot', text: 'Use a message in a bottle in a merge.', need: 1, have: () => 0 },
+];
+const goalFor = (k) => GOALS.find(g => g.fam === k);
+const isOpen = (s, k) => !goalFor(k) || !!s.open?.includes(k);
+// Opens every type that has been earned since last time, and says which.
+function openEarned(s) {
+    const now = GOALS.filter(g => !isOpen(s, g.fam) && g.have(s) >= g.need).map(g => g.fam);
+    s.open = [...(s.open || []), ...now];
+    return now;
+}
+// Merging can lead with a visitor of a type that is still locked. Then it opens too. Says whether that was news.
+function openBy(s, k) { if (isOpen(s, k))
+    return false; s.open = [...(s.open || []), k]; return true; }
+const EXTRAS = {
+    card: { name: 'Memory card', text: 'The new creature starts with 5 more composure', rank: 0, apply: b => { b.composure += 5; } },
+    blanket: { name: 'Baby blanket', text: 'The new creature starts with 20 more bond', rank: 0, apply: b => { b.bond = clamp(b.bond + 20, 0, 100); } },
+    token: { name: 'Arcade token', text: 'Makes the subtype Arcade', theme: 'arcade', win: 'robin', rank: rank('E') },
+    key: { name: 'Winding key', text: 'Makes the subtype Clockwork', theme: 'clockwork', win: 'groups', rank: rank('D') },
+    gold: { name: 'Gold bar', text: 'Makes the subtype Gilded', theme: 'gilded', win: 'swiss', rank: rank('B') },
+    seed: { name: 'Strange seed', text: 'Makes the subtype Overgrown', theme: 'overgrown', rank: rank('E') },
+    goo: { name: 'Jar of goo', text: 'Makes the subtype Gooey', theme: 'gooey', rank: rank('D') },
+    sugar: { name: 'Sugar cube', text: 'Makes the subtype Candy', theme: 'candy', rank: rank('C') },
+    envelope: { name: 'Sealed envelope', text: 'Makes the new creature an Inboxer', fam: 'inboxer', win: 'knockout', rank: rank('C') },
+    bottle: { name: 'Message in a bottle', text: 'Makes the new creature a Cachalot', fam: 'cachalot', win: 'any', rank: rank('A') },
+    lantern: { name: "Jack-o'-lantern", text: 'Makes the subtype Halloween', theme: 'halloween', month: 9, rank: rank('E') },
+};
+const EXTRA_KEYS = Object.keys(EXTRAS);
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], monthOf = (week) => Math.floor((week - 1) / 4) % 12;
+const CUP_NAMES = { robin: 'a round robin', knockout: 'a knockout', groups: 'a groups and final cup', swiss: 'a Swiss cup', any: 'any open cup' };
+const howToGet = ({ win, month, rank }) => month !== undefined ? `Found while exploring in ${MONTHS[month]}` : win ? `Win ${CUP_NAMES[win]}${rank ? ` at rank ${RANKS[rank]} or higher` : ''}` : `Found while exploring${rank ? `, once you have reached rank ${RANKS[rank]}` : ''}`;
+const extrasOf = (s, k) => s.extras?.[k] || 0;
+const knows = (s, k) => !THEMES[k].earned || !!s.themes?.includes(k);
+const spent = (s, k) => { const { fam, theme } = EXTRAS[k]; return !!(fam && isOpen(s, fam)) || !!(theme && knows(s, theme)); }; // what it opens is open already
+function addExtra(s, k, n = 1) { s.extras = { ...s.extras, [k]: Math.max(0, extrasOf(s, k) + n) }; }
+// What winning an open cup brings, at most one at a time.
+const wanted = (s, k) => !extrasOf(s, k) && !spent(s, k);
+function cupGift(s, cup, at) {
+    const k = EXTRA_KEYS.find(k => { const { win, rank } = EXTRAS[k]; return (win === 'any' || win === cup) && at >= rank && wanted(s, k); }) || null;
+    if (k)
+        addExtra(s, k);
+    return k;
+}
+// What only turns up in one month is there for certain, and comes before anything else.
+const inSeason = (s) => EXTRA_KEYS.filter(k => EXTRAS[k].month === monthOf(s.week) && wanted(s, k));
+const rareFinds = (s) => { const now = inSeason(s); return now.length ? now : EXTRA_KEYS.filter(k => { const { win, month, rank, theme, fam } = EXTRAS[k]; return !win && month === undefined && (theme || fam) && s.best >= rank && wanted(s, k); }); };
+const rareChance = (s) => inSeason(s).length ? 1 : rareFinds(s).length ? Math.min(1, .1 + .05 * (s.dry || 0)) : 0;
+function explore(s, r = Math.random) {
+    if (r() < rareChance(s)) {
+        s.dry = 0;
+        const extra = pick(rareFinds(s), r);
+        addExtra(s, extra);
+        return { extra };
+    }
+    s.dry = (s.dry || 0) + 1;
+    const roll = r();
+    if (roll < .25) {
+        const extra = pick(EXTRA_KEYS.filter(k => EXTRAS[k].apply), r);
+        addExtra(s, extra);
+        return { extra };
+    }
+    if (roll < .6) {
+        const item = pick(Object.keys(ITEMS).filter(k => !ITEMS[k].max), r);
+        s.items[item] = (s.items[item] || 0) + 1;
+        return { item };
+    }
+    const cash = 60 + 10 * Math.floor(r() * 13);
+    s.cash += cash;
+    return { cash };
+}
+// The type and the subtypes a merge can have, with an item or without. Subtypes that have been opened are always on offer.
+function mergeChoice(s, a, b, k) {
+    const { fam = a.fam, theme } = k ? EXTRAS[k] : {};
+    return { fam, subs: theme ? [theme] : [...new Set([...mergeSubs(a, b), fam, ...(s.themes || [])])] };
+}
+// Notes a subtype the keeper had not had before. Says whether that was news.
+function learnTheme(s, b) { const t = ANY_THEME.find(k => k === subOf(b)); if (!t || knows(s, t))
+    return false; s.themes = [...(s.themes || []), t]; return true; }
+const LEVELS = [{ cost: 600, rank: rank('E') }, { cost: 1800, rank: rank('C') }, { cost: 4500, rank: rank('A') }];
+const SIZES = ['', 'Small', 'Medium', 'Large', 'Huge'], FIRST_ROOM = 2; // a new barn has room for anything up to medium
+const BUILDINGS = {
+    barn: { name: 'Bigger barn', text: 'The barn has room for small and medium creatures.', does: n => `Room for ${SIZES[FIRST_ROOM + n].toLowerCase()} creatures`, levels: [{ cost: 800, rank: rank('E') }, { cost: 2500, rank: rank('C') }] },
+    shed: { name: 'Sleep mode shed', text: 'Somewhere dark and quiet to rest.', does: n => `Rest takes ${6 * n} more off fatigue`, levels: LEVELS },
+    yard: { name: 'Crash mats', text: 'Soft landings for hard drills.', does: n => `Light drills tire it ${n} less, heavy drills ${2 * n} less`, levels: LEVELS },
+    hall: { name: 'Reading room', text: 'Everything it needs to study at home.', does: n => `Study trips cost ${50 * n} cr less. Lessons and spars tire it ${2 * n} less`, levels: LEVELS },
+    pond: { name: 'Screensaver pond', text: 'Nobody can stay cross while watching it.', does: n => `Stress goes down ${n} more every week`, levels: LEVELS },
+    nursery: { name: 'Warm nursery', text: 'New creatures hatch on top of a running server.', does: n => `Hatchlings start with ${8 * n} more bond`, levels: LEVELS },
+    frame: { name: 'Climbing frame', text: 'Somewhere high to stand and look down on people.', does: () => trains('frame'), levels: [{ cost: 700, rank: 0 }] },
+    ring: { name: 'Boxing ring', text: 'Four posts and a bell. The bell is mostly for show.', does: () => trains('ring'), levels: [{ cost: 700, rank: 0 }] },
+    pool: { name: 'Deep pool', text: 'Nobody has found the bottom yet.', does: () => trains('pool'), levels: [{ cost: 900, rank: 0 }] },
+};
+const BUILDING_KEYS = Object.keys(BUILDINGS);
+const usersOf = (k) => Object.keys(FAMILIES).filter(f => FAMILIES[f].needs === k), FACILITIES = BUILDING_KEYS.filter(k => usersOf(k).length);
+const trains = (k) => `Lets ${usersOf(k).map(f => subName(f) + 's').join(' and ')} do drills`;
+const levelOf = (r, k) => clamp(r?.[k] || 0, 0, BUILDINGS[k].levels.length);
+const nextLevel = (s, k) => BUILDINGS[k].levels[levelOf(s.ranch, k)]; // none once it is finished
+const canBuild = (s, k) => { const n = nextLevel(s, k); return !!n && s.best >= n.rank && s.cash >= n.cost; };
+function build(s, k) { if (!canBuild(s, k))
+    return false; s.cash -= nextLevel(s, k).cost; s.ranch = { ...s.ranch, [k]: levelOf(s.ranch, k) + 1 }; return true; }
+// Whether a creature fits in the barn, and whether it has what it needs for drills. The strain can make it a size bigger or smaller.
+const sizeOf = (b) => clamp(FAMILIES[b.fam].size + (b.strain === 'vast' ? 1 : b.strain === 'tiny' ? -1 : 0), 1, SIZES.length - 1);
+const roomIn = (r) => FIRST_ROOM + levelOf(r, 'barn'), fits = (r, b) => sizeOf(b) <= roomIn(r);
+const missing = (r, b) => { const k = FAMILIES[b.fam].needs; return k && !levelOf(r, k) ? k : null; };
+function loadsAt(r) {
+    const less = (k, n) => [LOAD[k][0] - n, LOAD[k][1]], yard = levelOf(r, 'yard'), hall = levelOf(r, 'hall');
+    return { ...LOAD, rest: less('rest', 6 * levelOf(r, 'shed')), light: less('light', yard), heavy: less('heavy', 2 * yard), lesson: less('lesson', 2 * hall), spar: less('spar', 2 * hall) };
+}
+const studyCost = (r) => STUDY_COST - 50 * levelOf(r, 'hall');
+const calm = (b, r, weeks = 1) => { b.stress = Math.max(0, b.stress - weeks * levelOf(r, 'pond')); };
+const welcomeHatchling = (b, r) => { b.bond = clamp(b.bond + 8 * levelOf(r, 'nursery'), 0, 100); };
+/* ---------- saves from before any of this ---------- */
+// Whoever was already playing had all of the first eight types, so they keep them.
+function catchUp(s) {
+    if (!s.open) {
+        s.open = [...FAM_KEYS];
+        s.won = own(s).reduce((n, b) => n + b.wins, 0);
+        s.best = Math.max(s.best || 0, topRank(own(s)));
+    }
+    s.won ??= 0;
+    s.ranch ??= {};
+    if (!s.themes) { // from before creatures had sizes and needs: whoever they raised still fits, and can still train
+        s.themes = [];
+        const barn = Math.max(0, ...own(s).map(b => sizeOf(b) - FIRST_ROOM));
+        if (barn > levelOf(s.ranch, 'barn'))
+            s.ranch.barn = barn;
+        for (const b of own(s)) {
+            const k = missing(s.ranch, b);
+            if (k)
+                s.ranch[k] = 1;
+        }
+    }
+    s.extras ??= {};
+    return s;
+}
+export { MONTHS, monthOf, GOALS, goalFor, isOpen, openEarned, openBy, EXTRAS, EXTRA_KEYS, howToGet, extrasOf, knows, addExtra, rareFinds, rareChance, explore, cupGift, mergeChoice, learnTheme, BUILDINGS, BUILDING_KEYS, FACILITIES, LEVELS, SIZES, FIRST_ROOM, sizeOf, roomIn, fits, missing, levelOf, nextLevel, canBuild, build, loadsAt, studyCost, calm, welcomeHatchling, catchUp };
