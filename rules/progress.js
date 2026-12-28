@@ -1,7 +1,7 @@
 // What a keeper builds up over many creatures: the types that will come out for them, the subtypes they can merge in,
 // the buildings in the pasture and the items to add to a merge.
 // Everything here is kept in the save. None of it changes how a bout plays out.
-import { ANY_THEME, FAMILIES, FAM_KEYS, ITEMS, LOAD, RANKS, STUDY_COST, THEMES, clamp, mergeSubs, pick, subName, subOf } from './engine.js';
+import { ANY_THEME, FAMILIES, FAM_KEYS, ITEMS, LOAD, RANKS, STUDY_COST, THEMES, clamp, mergeSubs, pick, practise, subName, subOf } from './engine.js';
 const own = (s) => [...(s.beast ? [s.beast] : []), ...s.archive.filter(b => !b.guest)]; // visitors were raised by somebody else
 const topRank = (l) => Math.max(-1, ...l.map(b => b.rank)), rank = (r) => RANKS.indexOf(r), yes = (v) => v ? 1 : 0;
 const GOALS = [
@@ -97,7 +97,7 @@ const BUILDINGS = {
     barn: { name: 'Bigger barn', text: 'The barn has room for small and medium creatures.', does: n => `Room for ${SIZES[FIRST_ROOM + n].toLowerCase()} creatures`, levels: [{ cost: 1600, rank: rank('D') }, { cost: 5000, rank: rank('C') }] },
     shed: { name: 'Sleep mode shed', text: 'Somewhere dark and quiet to rest.', does: n => `Rest takes ${6 * n} more off fatigue`, levels: LEVELS },
     yard: { name: 'Crash mats', text: 'Soft landings for hard drills.', does: n => `Light drills tire it ${n} less, heavy drills ${2 * n} less`, levels: LEVELS },
-    hall: { name: 'Reading room', text: 'Everything it needs to study at home.', does: n => `Study trips cost ${50 * n} cr less. Lessons and spars tire it ${2 * n} less`, levels: LEVELS },
+    hall: { name: 'Reading room', text: 'Somewhere quiet to go over what the trainer said.', does: n => `The trainer charges ${50 * n} cr less. Lessons and spars tire it ${2 * n} less`, levels: LEVELS },
     pond: { name: 'Screensaver pond', text: 'Nobody can stay cross while watching it.', does: n => `Stress goes down ${n} more every week`, levels: LEVELS },
     nursery: { name: 'Warm nursery', text: 'New creatures hatch on top of a running server.', does: n => `Hatchlings start with ${8 * n} more bond`, levels: LEVELS },
     frame: { name: 'Climbing frame', text: 'Somewhere high to stand and look down on people.', does: () => trains('frame'), levels: [{ cost: 1400, rank: rank('D') }] },
@@ -156,6 +156,10 @@ function catchUp(s) {
                 s.ranch[k] = 1;
         }
     }
+    // nobody counted how often it threw its moves, so go by its bouts
+    for (const b of own(s))
+        if (!b.used)
+            practise(b, Object.fromEntries(b.techs.map(i => [i, 3 * (b.wins + b.losses + (b.draws || 0))])));
     s.extras ??= {};
     return s;
 }
