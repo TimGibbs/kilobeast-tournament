@@ -379,6 +379,15 @@ function makeArena() {
         put(b, CUBE, M(C(0xffd884)), 0, .3, .03, [.75, .55, .04]);
         put(b, CUBE, M(C(0xffd884)), -.2, .64, .03, [.34, .16, .04]);
     }
+    // a firewall at each end, where the rules stop anyone backing off. It glows while someone has their back to it.
+    g.userData.walls = [-1, 1].map(s => {
+        const w = grp(g, s * 10, 0, 0), brick = [0xc8452f, 0xe0673a, 0xf08c3c].map(c => M(C(c), { roughness: .8, emissive: C(0xff7a1a), emissiveIntensity: 0 }));
+        for (let row = 0; row < 4; row++)
+            for (let i = 0; i < 9; i++)
+                put(w, rbox(.42, .36, .98, .05), brick[(i * 2 + row) % 3], 0, .22 + row * .39, (i - 4) * 1.03 + (row % 2 ? .25 : -.25));
+        put(w, rbox(.56, .14, 9.8, .05), M(C(0x2c2140)), 0, 1.74, 0);
+        return { g: w, brick, heat: 0 };
+    });
     g.visible = false;
     return g;
 }
@@ -579,6 +588,15 @@ function endBout() { bout = null; if (rivalRig)
     B.setAct(rig, 'idle', true);
 } }
 function placeBout(k) { bout.f.forEach((f, i) => { const r = (i ? rivalRig : rig), x = worldX(f); r.root.position.x += (x - r.root.position.x) * k; r.root.position.z = 0; r.root.position.y = 0; r.root.rotation.y = i ? -Math.PI / 2 + .38 : Math.PI / 2 - .38; }); }
+function placeWalls(dt) {
+    arena.userData.walls.forEach((w, i) => {
+        const f = bout?.f[i];
+        w.g.position.x = worldX({ x: i ? KB.WALL : -KB.WALL, i }) + (i ? 1.35 : -1.35);
+        w.heat += ((f && bout.cornered(f) ? 1 : 0) - w.heat) * Math.min(1, dt * 8);
+        for (const m of w.brick)
+            m.emissiveIntensity = w.heat * .7;
+    });
+}
 function boutEvent(e) {
     if (!rig || !rivalRig)
         return;
@@ -633,6 +651,8 @@ function tick(dt) {
     }
     if (onFrame)
         onFrame(dt);
+    if (mode === 'arena')
+        placeWalls(dt);
     const wide = cam.aspect, narrow = Math.max(1, 1.25 / wide);
     if (mode === 'arena' && bout && rig && rivalRig) {
         const pair = [rig, rivalRig];
