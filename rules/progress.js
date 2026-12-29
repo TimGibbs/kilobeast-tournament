@@ -99,7 +99,7 @@ const LEVELS = [{ cost: 1200, rank: rank('D') }, { cost: 3600, rank: rank('C') }
 const SIZES = ['', 'Small', 'Medium', 'Large', 'Huge'], FIRST_ROOM = 2; // a new barn has room for anything up to medium
 const MORE = ['', 'a little', 'a good deal', 'far'];
 const BUILDINGS = {
-    barn: { name: 'Bigger barn', text: 'The barn has room for small and medium creatures.', does: n => `Room for ${SIZES[FIRST_ROOM + n].toLowerCase()} creatures`, levels: [{ cost: 1600, rank: rank('D') }, { cost: 5000, rank: rank('C') }] },
+    barn: { name: 'Bigger barn', text: 'Higher doors and a much stronger floor.', does: n => `Room for ${SIZES[FIRST_ROOM + n].toLowerCase()} creatures`, levels: [{ cost: 1600, rank: rank('D') }, { cost: 5000, rank: rank('C') }] },
     shed: { name: 'Sleep mode shed', text: 'Somewhere dark and quiet to rest.', does: n => `Rest clears ${MORE[n]} more fatigue`, exact: n => `Rest takes ${6 * n} more off fatigue`, levels: LEVELS },
     yard: { name: 'Crash mats', text: 'Soft landings for hard drills.', does: n => `Drills are ${MORE[n]} less tiring, heavy ones most of all`, exact: n => `Light drills tire it ${n} less, heavy drills ${2 * n} less`, levels: LEVELS },
     hall: { name: 'Reading room', text: 'Somewhere quiet to go over what the trainer said.', does: n => `The trainer charges ${MORE[n]} less, and lessons and spars less tiring`, exact: n => `The trainer charges ${50 * n} cr less. Lessons and spars tire it ${2 * n} less`, levels: LEVELS },
