@@ -2,10 +2,11 @@
 import * as KB from '../rules/index.js';
 import * as B from './beasts.js';
 import { DRILL_SHOW, BEATS } from './drills.js';
+import { lesson } from './teach.js';
 import { DOORS, makeTown } from './town.js';
 const { T, put, grp, rbox, tube, M, hsl, BALL, CUBE, cyl, canvasTex } = B;
 const V = (x, y, z) => new T.Vector3(x, y, z), C = (x) => new T.Color(x);
-let R, cam, canvas, world, ranch, arena, town = null, sun, hemi, mode = 'ranch', home = 'ranch', inside = null, rig = null, rivalRig = null, bout = null, fx = [], prop = null, onFrame = null, lastW = 0, lastH = 0;
+let R, cam, canvas, world, ranch, arena, town = null, sun, hemi, mode = 'ranch', home = 'ranch', inside = null, rig = null, rivalRig = null, coach = null, coachIs = null, bout = null, fx = [], prop = null, onFrame = null, lastW = 0, lastH = 0;
 const look = T && V(0, 1, 0), camAt = T && V(0, 3, 9), want = T && { p: V(0, 3, 9), l: V(0, 1, 0) };
 let shake = 0, time = 0, job = null, wander = { x: 0, z: 0, tx: 0, tz: 0, wait: 2 }, calm = false, asleep = false;
 function sky(top, mid, low) {
@@ -395,8 +396,6 @@ const RANK_HUES = [0x5aa04a, 0x3f8fc4, 0x8d5bc4, 0xe08a2e, 0xd8433b, 0x24242e];
 /* ---------- props for the other weeks ---------- */
 const PROPS = {
     rest() { return { sleep: 1 }; },
-    study(g) { const bk = grp(g, 0, 1.1, 1.5); bk.rotation.x = -.5; for (const s of [-1, 1])
-        put(bk, rbox(.8, 1, .1, .04), M(C(0xfffaf0)), s * .4, 0, 0, 1, [0, -s * .25, 0]); put(bk, rbox(1.8, 1.12, .06, .04), M(C(0x8d5bc4)), 0, 0, -.12); return { think: 1 }; },
     lesson(g) { const d = grp(g, 0, 0, 1.9); put(d, cyl(.1, .14, 1, 8), M(C(0x8a5a38)), 0, .5, 0); put(d, rbox(.9, 1, .5, .18), M(C(0xf0bd4f)), 0, 1.3, 0); put(d, cyl(.26, .26, .06, 24), M(C(0xd8433b)), 0, 1.3, -.27, 1, [Math.PI / 2, 0, 0]); return { hit: 1, up: (t, h) => d.rotation.x = h * .5 }; },
     explore(g) {
         const f = [0xf2c25a, 0x7fb3d6, 0xd98a72].map(c => M(C(c))), lids = [];
@@ -511,9 +510,24 @@ function visit(place, page = '', rank = 0) {
         }
         wander = { x: 0, z: .4, tx: moved && !door ? 0 : x, tz: moved && !door ? .4 : z, wait: 3 };
     }
+    coachIn();
     if (moved) {
         tick(0);
         Stage.snapCam();
+    }
+}
+// The trainer stands by the door of their hall while you are at it. Their body is made the first time you call.
+function coachIn() {
+    const here = mode === 'town' && inside === 'trainer';
+    if (here && !coach && coachIs) {
+        coach = B.build(coachIs);
+        world.add(coach.root);
+    }
+    if (coach) {
+        coach.root.visible = here;
+        coach.root.position.set(DOORS.trainer.x - .95, 0, DOORS.trainer.z + 2);
+        coach.root.rotation.set(0, .5, 0);
+        B.setAct(coach, 'idle');
     }
 }
 const beside = () => inside ? [DOORS[inside].x * .92 + 1.95, DOORS[inside].z + 2] : [0, .4]; // where it waits while you are at a door
@@ -544,22 +558,46 @@ function clearProp() { if (prop) {
     prop = null;
 } }
 const isDrill = (k) => k in DRILL_SHOW;
-function perform(kind, secs) {
-    return new Promise(res => { clearProp(); const g = new T.Group(); world.add(g); prop = Object.assign({ g, t: 0, h: 0, secs }, isDrill(kind) ? { routine: DRILL_SHOW[kind](g, { burst, ring: ringFx, calm, hover: rig.hover }) } : PROPS[kind](g)); wander.x = wander.z = wander.tx = wander.tz = 0; job = { left: secs, end: () => { clearProp(); job = null; B.setAct(rig, 'idle'); rig.root.position.y = rig.root.rotation.x = rig.root.rotation.z = 0; res(); } }; });
+const YARD = { x: 0, z: 0 }, LESSON = { x: DOORS.trainer.x + .5, z: DOORS.trainer.z + 5 }; // the middle of what is going on: in the yard, or in front of the trainer's hall
+function perform(kind, secs, move) {
+    return new Promise(res => {
+        clearProp();
+        const g = new T.Group(), at = kind === 'study' ? LESSON : YARD;
+        g.position.set(at.x, 0, at.z);
+        world.add(g);
+        const sparks = { calm, hover: rig.hover, burst: (x, y, z, ...a) => burst(at.x + x, y, at.z + z, ...a), ring: (x, y, z, c) => ringFx(at.x + x, y, at.z + z, c),
+            shot: (x, y, z, tx, ty, tz, c, big, how) => shot(V(at.x + x, y, at.z + z), V(at.x + tx, ty, at.z + tz), c, big, how) };
+        prop = Object.assign({ kind, g, t: 0, h: 0, secs }, isDrill(kind) ? { routine: DRILL_SHOW[kind](g, sparks) } : kind === 'study' ? { room: 2.35 + move.band * .25, routine: lesson(g, sparks, move, { own: rig.pal.accent, coach: (coach || rig).pal.accent }) } : PROPS[kind](g));
+        wander.x = wander.z = wander.tx = wander.tz = 0;
+        job = { left: secs, end: () => { clearProp(); job = null; coachIn(); B.setAct(rig, 'idle'); rig.root.position.y = rig.root.rotation.x = rig.root.rotation.z = 0; res(); } };
+    });
 }
 function drillStep(p, r, dt) {
     const was = p.t;
     p.t += dt;
-    const at = (t) => t / p.secs * BEATS, now = at(p.t), q = p.routine(Math.min(BEATS, now), t => at(was) < t && now >= t), g = r.root, k = p.t < .3 ? Math.min(1, dt * 12) : 1; // it walks in from wherever it was
-    g.position.x += ((q.x || 0) - g.position.x) * k;
-    g.position.z += ((q.z || 0) - g.position.z) * k;
+    const at = (t) => t / p.secs * BEATS, now = at(p.t), q = p.routine(Math.min(BEATS, now), t => at(was) < t && now >= t), k = p.t < .3 ? Math.min(1, dt * 12) : 1; // they walk in from wherever they were
+    hold(r, q, p.g.position, k, dt);
+    if (coach && q.coach)
+        hold(coach, q.coach, p.g.position, k, dt);
+    return q.fast || 1;
+}
+function hold(r, q, mid, k, dt) {
+    const g = r.root;
+    g.position.x += (mid.x + (q.x || 0) - g.position.x) * k;
+    g.position.z += (mid.z + (q.z || 0) - g.position.z) * k;
     g.position.y = q.y || 0;
     let t = (q.turn || 0) - g.rotation.y;
     t = Math.atan2(Math.sin(t), Math.cos(t));
     g.rotation.order = 'YXZ';
     g.rotation.set(q.lean || 0, g.rotation.y + t * Math.min(1, dt * 16), q.roll || 0);
     B.setAct(r, q.act);
-    return q.fast || 1;
+}
+// How much room each week needs on either side of its middle. Tall screens are filled by looking from higher up and from one side.
+const ROOM = { rest: 1.9, eat: 1.9, lesson: 2.1, explore: 3.3, laps: 3 };
+function film(p, x, z) {
+    const { x: mx, z: mz } = p.g.position, tall = cam.aspect < .9, follow = p.routine ? .2 : p.run ? .1 : .5, away = Math.max(tall ? 9 : 8.2, (p.room || ROOM[p.kind] || 2.7) / (Math.tan(cam.fov * Math.PI / 360) * cam.aspect)), round = p.kind === 'study' ? -.3 : tall ? .5 : .08, up = tall ? .36 : .17, cx = mx + (x - mx) * follow, cz = mz + (z - mz) * follow;
+    want.l.set(cx, 1.2, cz);
+    want.p.set(cx + Math.sin(round) * Math.cos(up) * away, 1.2 + Math.sin(up) * away, cz + Math.cos(round) * Math.cos(up) * away);
 }
 function skip() { if (job)
     job.end(); }
@@ -644,11 +682,13 @@ function tick(dt) {
     if (w && h && (w !== lastW || h !== lastH)) {
         lastW = w;
         lastH = h;
+        const was = Math.max(1, 1.25 / cam.aspect);
         R.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
         R.setSize(w, h, false);
         cam.aspect = w / h;
         cam.updateProjectionMatrix();
-    }
+        camAt.sub(look).multiplyScalar(Math.max(1, 1.25 / cam.aspect) / was).add(look);
+    } // the picture may change shape, but nothing in it jumps in size
     if (onFrame)
         onFrame(dt);
     if (mode === 'arena')
@@ -717,8 +757,6 @@ function tick(dt) {
                         burst(g.position.x + .1, 1.1, 1.9, 0xffe08a, 6, 3);
                     }
                 }
-                if (p.think)
-                    act = 'idle';
                 if (p.sleep)
                     act = 'sleep';
                 if (p.eat)
@@ -765,18 +803,23 @@ function tick(dt) {
                     }
                 }
             }
-            const k = g.position, follow = prop?.routine ? .2 : 1;
-            want.p.set(k.x * .35 * follow + .6, 2.6, 7.8 * narrow + .8);
-            want.l.set(k.x * .5 * follow, 1.35, 0);
+            const k = g.position;
+            want.p.set(k.x * .35 + .6, 2.6, 7.8 * narrow + .8);
+            want.l.set(k.x * .5, 1.35, 0);
             if (Stage.low) {
                 if (wide < .9) {
                     want.l.y = -1.1;
                     want.p.y = 2.4;
                     want.p.z += 2.5;
+                    if (Stage.close) {
+                        want.l.y = -.6;
+                        want.p.z *= .62;
+                    }
                 }
                 else {
-                    want.l.x += 1.5;
-                    want.p.x += 1.5;
+                    const aside = Stage.close ? 2.1 : 1.5;
+                    want.l.x += aside;
+                    want.p.x += aside;
                 }
             }
         }
@@ -801,6 +844,8 @@ function tick(dt) {
                 want.l.set(0, 1.75, -2);
             }
         }
+        if (job && prop && rig)
+            film(prop, rig.root.position.x, rig.root.position.z);
         ranch.userData.clouds.forEach((c, i) => { c.position.x += dt * (.25 + i * .04); if (c.position.x > 62)
             c.position.x = -62; });
         const d = works?.userData.at.pond?.userData.drift, bounce = (v) => Math.abs(v % 4 - 2) - 1;
@@ -821,6 +866,8 @@ function tick(dt) {
         B.animate(rig, dt * fast);
     if (rivalRig)
         B.animate(rivalRig, dt);
+    if (coach?.root.visible)
+        B.animate(coach, dt);
     stepFx(dt);
     if (!Stage.dry)
         R.render(world, cam);
@@ -859,4 +906,4 @@ function portrait(b) {
     B.dispose(r);
     return snaps[key];
 }
-export const Stage = { init, go, visit, doorAt, setBeast, setRanch, showBuilding, perform, skip, react, startBout, endBout, boutEvent, screenOf, portrait, tick, burst, set onFrame(f) { onFrame = f; }, set asleep(v) { asleep = v; }, get rig() { return rig; }, get busy() { return !!job; }, paused: false, dry: false, low: false, snapCam() { camAt.copy(want.p); look.copy(want.l); } };
+export const Stage = { init, go, visit, doorAt, setBeast, setRanch, showBuilding, perform, skip, react, startBout, endBout, boutEvent, screenOf, portrait, tick, burst, set onFrame(f) { onFrame = f; }, set asleep(v) { asleep = v; }, get rig() { return rig; }, set coach(b) { coachIs = b; }, get coachRig() { return coach; }, get busy() { return !!job; }, paused: false, dry: false, low: false, close: false, snapCam() { camAt.copy(want.p); look.copy(want.l); } };

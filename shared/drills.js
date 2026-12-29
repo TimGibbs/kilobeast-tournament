@@ -280,4 +280,4 @@ const DRILL_SHOW = {
         };
     },
 };
-export { DRILL_SHOW, BEATS };
+export { DRILL_SHOW, BEATS, R, ramp, mix, arc, flat };
