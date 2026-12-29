@@ -2,7 +2,7 @@
 // the buildings in the pasture, the items to add to a merge and the shop.
 // Everything here is kept in the save. None of it changes how a bout plays out.
 // `text` and `does` are what the game says: a hint, with no numbers in it. `exact` is what the wiki says, where that differs.
-import { ANY_THEME, FAMILIES, FAM_KEYS, ITEMS, LOAD, RANKS, STUDY_COST, THEMES, clamp, mergeSubs, pick, practise, subName, subOf } from './engine.js';
+import { ANY_THEME, FAMILIES, FAM_KEYS, ITEMS, LOAD, RANKS, STUDY_COST, THEMES, clamp, mergeSubs, pick, practise, subOf } from './engine.js';
 const own = (s) => [...(s.beast ? [s.beast] : []), ...s.archive.filter(b => !b.guest)]; // visitors were raised by somebody else
 const topRank = (l) => Math.max(-1, ...l.map(b => b.rank)), rank = (r) => RANKS.indexOf(r), yes = (v) => v ? 1 : 0;
 const GOALS = [
@@ -132,13 +132,12 @@ const BUILDINGS = {
     hall: { name: 'Reading room', text: 'Somewhere quiet to go over what the trainer said.', does: n => `The trainer charges ${MORE[n]} less, and lessons and spars less tiring`, exact: n => `The trainer charges ${50 * n} cr less. Lessons and spars tire it ${2 * n} less`, levels: LEVELS },
     pond: { name: 'Screensaver pond', text: 'Nobody can stay cross while watching it.', does: n => `Stress fades ${MORE[n]} faster`, exact: n => `Stress goes down ${n} more every week`, levels: LEVELS },
     nursery: { name: 'Warm nursery', text: 'New creatures hatch on top of a running server.', does: n => `Hatchlings trust you ${MORE[n]} more from the start`, exact: n => `Hatchlings start with ${8 * n} more bond`, levels: LEVELS },
-    frame: { name: 'Climbing frame', text: 'Somewhere high to stand and look down on people.', does: () => trains('frame'), levels: [{ cost: 1400, rank: rank('D') }] },
-    ring: { name: 'Boxing ring', text: 'Four posts and a bell. The bell is mostly for show.', does: () => trains('ring'), levels: [{ cost: 1400, rank: rank('D') }] },
-    pool: { name: 'Deep pool', text: 'Nobody has found the bottom yet.', does: () => trains('pool'), levels: [{ cost: 1800, rank: rank('D') }] },
+    frame: { name: 'Climbing frame', text: 'Somewhere high to stand and look down on people.', does: () => 'Lets creatures that live to climb do drills', levels: [{ cost: 1400, rank: rank('D') }] },
+    ring: { name: 'Boxing ring', text: 'Four posts and a bell. The bell is mostly for show.', does: () => 'Lets creatures that live to fight do drills', levels: [{ cost: 1400, rank: rank('D') }] },
+    pool: { name: 'Deep pool', text: 'Nobody has found the bottom yet.', does: () => 'Lets creatures of the deep do drills', levels: [{ cost: 1800, rank: rank('D') }] },
 };
 const BUILDING_KEYS = Object.keys(BUILDINGS);
 const usersOf = (k) => Object.keys(FAMILIES).filter(f => FAMILIES[f].needs === k), FACILITIES = BUILDING_KEYS.filter(k => usersOf(k).length);
-const trains = (k) => `Lets ${usersOf(k).map(f => subName(f) + 's').join(' and ')} do drills`;
 const levelOf = (r, k) => clamp(r?.[k] || 0, 0, BUILDINGS[k].levels.length);
 const nextLevel = (s, k) => BUILDINGS[k].levels[levelOf(s.ranch, k)]; // none once it is finished
 // Nothing can be built until the builder calls, for one month twice a year. They only stop at a ranch that has won a cup
