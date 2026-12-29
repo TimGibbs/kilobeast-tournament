@@ -1,10 +1,11 @@
-// The two places in the game: the pasture and the arena. Owns the renderer, camera and effects.
+// The places in the game: the pasture, the town and the arena. Owns the renderer, camera and effects.
 import * as KB from '../rules/index.js';
 import * as B from './beasts.js';
 import { DRILL_SHOW, BEATS } from './drills.js';
+import { DOORS, makeTown } from './town.js';
 const { T, put, grp, rbox, tube, M, hsl, BALL, CUBE, cyl, canvasTex } = B;
 const V = (x, y, z) => new T.Vector3(x, y, z), C = (x) => new T.Color(x);
-let R, cam, canvas, world, ranch, arena, sun, hemi, mode = 'ranch', rig = null, rivalRig = null, bout = null, fx = [], prop = null, onFrame = null, lastW = 0, lastH = 0;
+let R, cam, canvas, world, ranch, arena, town = null, sun, hemi, mode = 'ranch', home = 'ranch', inside = null, rig = null, rivalRig = null, bout = null, fx = [], prop = null, onFrame = null, lastW = 0, lastH = 0;
 const look = T && V(0, 1, 0), camAt = T && V(0, 3, 9), want = T && { p: V(0, 3, 9), l: V(0, 1, 0) };
 let shake = 0, time = 0, job = null, wander = { x: 0, z: 0, tx: 0, tz: 0, wait: 2 }, calm = false, asleep = false;
 function sky(top, mid, low) {
@@ -463,15 +464,63 @@ function init(cv) {
     requestAnimationFrame(loop);
 }
 function go(m) {
+    if (m === 'town' && !town) {
+        town = makeTown(sky(0x2f8fd0, 0x9fdcec, 0xfdf0c4));
+        world.add(town);
+    }
     mode = m;
-    ranch.visible = m !== 'arena';
+    ranch.visible = m === 'ranch';
     arena.visible = m === 'arena';
+    if (town)
+        town.visible = m === 'town';
     world.fog = m === 'arena' ? new T.Fog(0x4a2a66, 60, 160) : new T.Fog(0xcdebe6, 30, 85);
     hemi.color.set(m === 'arena' ? 0xe4d4ff : 0xffffff);
     hemi.groundColor.set(m === 'arena' ? 0x6b4640 : 0x78904e);
     hemi.intensity = m === 'arena' ? .68 : .72;
     sun.color.set(m === 'arena' ? 0xffe0b8 : 0xfff0d0);
     sun.position.set(m === 'arena' ? 3 : 7, m === 'arena' ? 13 : 12, 9);
+}
+// Where the player is when nobody is fighting. In town that can be at one of the doors. The creature comes along.
+function visit(place, page = '', rank = 0) {
+    const door = page in DOORS ? page : null, moved = place !== home;
+    if (!moved && door === inside)
+        return;
+    home = place;
+    inside = door;
+    if (bout)
+        return;
+    if (moved) {
+        go(place);
+        if (place === 'arena')
+            hue(rank);
+    }
+    if (rig && !job) {
+        const [x, z] = beside();
+        if (moved) {
+            rig.root.position.set(0, 0, .4);
+            rig.root.rotation.y = .15;
+        }
+        wander = { x: 0, z: .4, tx: moved && !door ? 0 : x, tz: moved && !door ? .4 : z, wait: 3 };
+    }
+    if (moved) {
+        tick(0);
+        Stage.snapCam();
+    }
+}
+const beside = () => inside ? [DOORS[inside].x * .92 + 1.95, DOORS[inside].z + 2] : [0, .4]; // where it waits while you are at a door
+const hue = (rank) => arena.userData.banners.forEach((m) => m.color.set(RANK_HUES[rank]).convertSRGBToLinear());
+// The door under a point on the screen, if there is one.
+function doorAt(x, y) {
+    if (mode !== 'town' || !town)
+        return null;
+    cam.updateMatrixWorld();
+    town.updateMatrixWorld();
+    const b = canvas.getBoundingClientRect(), ray = new T.Raycaster();
+    ray.setFromCamera(new T.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), cam);
+    let o = ray.intersectObjects(Object.values(town.userData.doors), true)[0]?.object ?? null;
+    while (o && !o.userData.door)
+        o = o.parent;
+    return o?.userData.door ?? null;
 }
 function setBeast(b) { if (rig)
     B.dispose(rig); rig = null; clearProp(); if (b) {
@@ -514,7 +563,7 @@ function startBout(b, rivalB, rank) {
     bout = b;
     clearProp();
     go('arena');
-    arena.userData.banners.forEach((m) => m.color.set(RANK_HUES[rank]).convertSRGBToLinear());
+    hue(rank);
     rivalRig = B.build(rivalB);
     world.add(rivalRig.root);
     for (const r of [rig, rivalRig])
@@ -523,8 +572,10 @@ function startBout(b, rivalB, rank) {
     placeBout(1);
 }
 function endBout() { bout = null; if (rivalRig)
-    B.dispose(rivalRig); rivalRig = null; go('ranch'); if (rig) {
+    B.dispose(rivalRig); rivalRig = null; go(home); if (rig) {
     rig.root.rotation.y = 0;
+    if (home === 'arena')
+        rig.root.position.set(0, 0, .4);
     B.setAct(rig, 'idle', true);
 } }
 function placeBout(k) { bout.f.forEach((f, i) => { const r = (i ? rivalRig : rig), x = worldX(f); r.root.position.x += (x - r.root.position.x) * k; r.root.position.z = 0; r.root.position.y = 0; r.root.rotation.y = i ? -Math.PI / 2 + .38 : Math.PI / 2 - .38; }); }
@@ -616,7 +667,7 @@ function tick(dt) {
         arena.userData.hype *= 1 - dt * .7;
         arena.userData.crowd(time, calm ? 0 : arena.userData.hype);
     }
-    else if (mode === 'ranch') {
+    else {
         if (rig) {
             const g = rig.root;
             if (job && prop?.routine) {
@@ -687,8 +738,9 @@ function tick(dt) {
                         g.rotation.y += t * Math.min(1, dt * 3);
                         if (q.wait <= 0) {
                             q.wait = 3 + Math.random() * 5;
-                            q.tx = (Math.random() - .5) * 4;
-                            q.tz = -.6 + Math.random() * 2;
+                            const [x, z] = beside();
+                            q.tx = inside ? x + (Math.random() - .5) * .5 : (Math.random() - .5) * 4;
+                            q.tz = inside ? z : -.6 + Math.random() * 2;
                         }
                     }
                 }
@@ -711,6 +763,23 @@ function tick(dt) {
         else {
             want.p.set(Math.sin(time * .08) * 2.4, 3.2, 11.5 * narrow);
             want.l.set(-.6, 1.9, -2);
+        }
+        if (mode === 'arena') {
+            want.p.set(.8, 2.5, 9.4 * narrow);
+            want.l.set(0, 2, 0);
+            arena.userData.hype *= 1 - dt * .7;
+            arena.userData.crowd(time, 0);
+        }
+        if (mode === 'town') {
+            const d = inside && DOORS[inside];
+            if (d) {
+                want.p.set(d.x * .8 + .8, 2.6, d.z + 8.4 * narrow);
+                want.l.set(d.x + .75, 1.95, d.z);
+            }
+            else {
+                want.p.set(0, 4.3, 12.2 * narrow);
+                want.l.set(0, 1.75, -2);
+            }
         }
         ranch.userData.clouds.forEach((c, i) => { c.position.x += dt * (.25 + i * .04); if (c.position.x > 62)
             c.position.x = -62; });
@@ -770,4 +839,4 @@ function portrait(b) {
     B.dispose(r);
     return snaps[key];
 }
-export const Stage = { init, go, setBeast, setRanch, showBuilding, perform, skip, react, startBout, endBout, boutEvent, screenOf, portrait, tick, burst, set onFrame(f) { onFrame = f; }, set asleep(v) { asleep = v; }, get rig() { return rig; }, get busy() { return !!job; }, paused: false, dry: false, low: false, snapCam() { camAt.copy(want.p); look.copy(want.l); } };
+export const Stage = { init, go, visit, doorAt, setBeast, setRanch, showBuilding, perform, skip, react, startBout, endBout, boutEvent, screenOf, portrait, tick, burst, set onFrame(f) { onFrame = f; }, set asleep(v) { asleep = v; }, get rig() { return rig; }, get busy() { return !!job; }, paused: false, dry: false, low: false, snapCam() { camAt.copy(want.p); look.copy(want.l); } };

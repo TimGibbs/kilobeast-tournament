@@ -14,3 +14,8 @@ export const moveText = ({ pow, hit, cost, crit, sap }) => `${Math.round(pow)} p
 export const moveStats = (t) => `<span class="stats" role="img" aria-label="${moveText(t)}"><span>${POWER}${Math.round(t.pow)}</span><span>${AIM}${t.hit}%</span><span>${CHARGE}${t.cost}</span><span>${CRITICAL}${t.crit}%</span>${t.sap ? `<span>${SAP}${t.sap}</span>` : ''}</span>`;
 // The chance to hit and the charge a move costs, on its button in a bout.
 export const odds = (hit, cost, step = 0) => `<span class="odds" role="img" aria-label="${hit}% to hit, ${cost} charge${step ? `, ${stepText(step)}` : ''}"><span>${AIM}${hit}%</span><span>${CHARGE}${cost}</span>${step ? `<span>${stepIcon(step)}</span>` : ''}</span>`;
+// The places on the tabs, and the way back out of a page.
+export const RANCH = icon('<path d="M8 1 15.5 7.4 14 9 13 8.2V15H9.8v-4.4H6.2V15H3V8.2L2 9 .5 7.4z" fill="currentColor"/>');
+export const TOWN = icon('<path d="M1.6 1.5h12.8L16 6.2a2 2 0 0 1-4 .3 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4-.3zM1.8 9.4h12.4V15H10v-3.6H6V15H1.8z" fill="currentColor"/>');
+export const ARENA = icon('<path d="M4 1h8v1.6h3.4c0 3.6-1.3 5.7-3.8 6-.6 1-1.5 1.7-2.6 2V13h2.6v2H4.4v-2H7v-2.4c-1.1-.3-2-1-2.6-2C1.9 8.3.6 6.2.6 2.6H4zM4 4.3H2.4C2.6 5.7 3.1 6.5 4 6.8zM12 4.3v2.5c.9-.3 1.4-1.1 1.6-2.5z" fill="currentColor"/>');
+export const BACK = icon('<path d="M10.5 2.5 5 8l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.6"/>');
