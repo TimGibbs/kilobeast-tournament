@@ -1,5 +1,5 @@
 // What a keeper builds up over many creatures: the types that will come out for them, the subtypes they can merge in,
-// the buildings in the pasture and the items to add to a merge.
+// the buildings in the pasture, the items to add to a merge and the shop.
 // Everything here is kept in the save. None of it changes how a bout plays out.
 // `text` and `does` are what the game says: a hint, with no numbers in it. `exact` is what the wiki says, where that differs.
 import { ANY_THEME, FAMILIES, FAM_KEYS, ITEMS, LOAD, RANKS, STUDY_COST, THEMES, clamp, mergeSubs, pick, practise, subName, subOf } from './engine.js';
@@ -79,7 +79,7 @@ function explore(s, r = Math.random) {
         return { extra };
     }
     if (roll < .6) {
-        const item = pick(Object.keys(ITEMS).filter(k => !ITEMS[k].max), r);
+        const item = pick(Object.keys(ITEMS).filter(k => !ITEMS[k].max && !ITEMS[k].season), r);
         s.items[item] = (s.items[item] || 0) + 1;
         return { item };
     }
@@ -95,6 +95,33 @@ function mergeChoice(s, a, b, k) {
 // Notes a subtype the keeper had not had before. Says whether that was news.
 function learnTheme(s, b) { const t = ANY_THEME.find(k => k === subOf(b)); if (!t || knows(s, t))
     return false; s.themes = [...(s.themes || []), t]; return true; }
+/* ---------- the shop ---------- */
+// It always has the everyday items, and a few more for each season. One special a month is either an everyday item for
+// less, or something for a merge that is not sold otherwise. There is only one of it. What opens a type or a subtype is never for sale.
+// The special is found from the month, so nothing has to be kept but when the last one was bought.
+const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], seasonOf = (week) => SEASONS[Math.floor((monthOf(week) + 10) % 12 / 3)]; // spring starts in March
+const ITEM_KEYS = Object.keys(ITEMS), EVERYDAY = ITEM_KEYS.filter(k => !ITEMS[k].season), inShop = (week) => ITEM_KEYS.filter(k => ITEMS[k].season === seasonOf(week));
+const SPECIALS = [{ item: 'gel', cost: 80 }, { extra: 'blanket', cost: 350 }, { item: 'bell', cost: 150 }, { item: 'tape', cost: 600 }, { extra: 'card', cost: 350 }, { item: 'tune', cost: 90 }].map(o => 'item' in o ? { ...o, was: ITEMS[o.item].cost } : o);
+const monthsIn = (week) => Math.floor((week - 1) / 4);
+// Every special comes round in turn. Adding the year keeps the same one from landing in the same month every year.
+const special = (s) => { const m = monthsIn(s.week); return SPECIALS[(s.cupSeed + m + Math.floor(m / 12)) % SPECIALS.length]; };
+const specialLeft = (s) => s.dealAt === undefined || monthsIn(s.dealAt) !== monthsIn(s.week);
+// Buys an item off the shelf, or this month's special. Says whether that worked.
+function buy(s, k) {
+    const o = k === 'special' ? special(s) : { item: k, cost: ITEMS[k].cost };
+    if (s.cash < o.cost || (k === 'special' ? !specialLeft(s) : !EVERYDAY.includes(k) && !inShop(s.week).includes(k)))
+        return false;
+    s.cash -= o.cost;
+    if (k === 'special')
+        s.dealAt = s.week;
+    if ('item' in o)
+        s.items[o.item] = (s.items[o.item] || 0) + 1;
+    else
+        addExtra(s, o.extra);
+    return true;
+}
+// Something the keeper could still open but has nothing for, for the shopkeeper to talk about. A different one each month.
+const rumour = (s) => { const l = EXTRA_KEYS.filter(k => !EXTRAS[k].apply && wanted(s, k)); return l[monthsIn(s.week) % l.length]; };
 const LEVELS = [{ cost: 1200, rank: rank('D') }, { cost: 3600, rank: rank('C') }, { cost: 9000, rank: rank('A') }];
 const SIZES = ['', 'Small', 'Medium', 'Large', 'Huge'], FIRST_ROOM = 2; // a new barn has room for anything up to medium
 const MORE = ['', 'a little', 'a good deal', 'far'];
@@ -168,4 +195,4 @@ function catchUp(s) {
     s.extras ??= {};
     return s;
 }
-export { MONTHS, monthOf, GOALS, goalFor, isOpen, openEarned, openBy, EXTRAS, EXTRA_KEYS, howToGet, hintToGet, extrasOf, knows, addExtra, rareFinds, rareChance, explore, cupGift, mergeChoice, learnTheme, BUILDINGS, BUILDING_KEYS, FACILITIES, LEVELS, SIZES, FIRST_ROOM, sizeOf, roomIn, fits, missing, levelOf, nextLevel, VISITS, HALF_YEAR, visiting, nextVisit, inForm, builder, offers, canBuild, build, loadsAt, studyCost, calm, welcomeHatchling, catchUp };
+export { MONTHS, monthOf, GOALS, goalFor, isOpen, openEarned, openBy, EXTRAS, EXTRA_KEYS, howToGet, hintToGet, extrasOf, knows, addExtra, rareFinds, rareChance, explore, cupGift, mergeChoice, learnTheme, SEASONS, seasonOf, ITEM_KEYS, EVERYDAY, inShop, SPECIALS, special, specialLeft, buy, rumour, BUILDINGS, BUILDING_KEYS, FACILITIES, LEVELS, SIZES, FIRST_ROOM, sizeOf, roomIn, fits, missing, levelOf, nextLevel, VISITS, HALF_YEAR, visiting, nextVisit, inForm, builder, offers, canBuild, build, loadsAt, studyCost, calm, welcomeHatchling, catchUp };

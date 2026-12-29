@@ -471,12 +471,16 @@ const FOODS = {
     mix: { name: 'Mixed bits', cost: 130, stress: -4, bond: 2, text: 'A decent, balanced month. It takes the edge off.' },
     feast: { name: 'Warm cache feast', cost: 320, stress: -14, bond: 6, text: 'Rich and comforting. A month of this calms anyone down.' },
 };
-// `text` is what the game says, with no numbers in it, and `exact` is for the wiki.
+// `text` is what the game says, with no numbers in it, and `exact` is for the wiki. The shop only has an item with a `season` in those months.
 const ITEMS = {
     gel: { name: 'Cooling gel', cost: 120, text: 'Eases its fatigue', exact: 'Fatigue down 25', use: b => b.fatigue = Math.max(0, b.fatigue - 25) },
     tune: { name: 'Lullaby chip', cost: 140, text: 'Eases its stress', exact: 'Stress down 20', use: b => b.stress = Math.max(0, b.stress - 20) },
     bell: { name: 'Focus bell', cost: 220, text: 'Steadies its composure', exact: 'Composure up 5', use: b => b.composure = Math.min(100, b.composure + 5) },
     tape: { name: 'Backup tape', cost: 900, text: 'Gives it a little more time, a few times at most', exact: 'Adds 5 weeks of life (3 per beast)', max: 3, use: b => { b.left += 5; b.span += 5; } },
+    brush: { name: 'Defrag brush', cost: 200, text: 'A spring clean. Eases its fatigue and its stress', exact: 'Fatigue down 20 and stress down 15', season: 'Spring', use: b => { b.fatigue = Math.max(0, b.fatigue - 20); b.stress = Math.max(0, b.stress - 15); } },
+    lolly: { name: 'Heat sink lolly', cost: 190, text: 'Cools it right down. Eases a lot of fatigue', exact: 'Fatigue down 45', season: 'Summer', use: b => b.fatigue = Math.max(0, b.fatigue - 45) },
+    cookies: { name: 'Tin of cookies', cost: 210, text: 'It will remember who gave it these. Brings you closer', exact: 'Bond up 10', season: 'Autumn', use: b => b.bond = Math.min(100, b.bond + 10) },
+    scarf: { name: 'Cable-knit scarf', cost: 220, text: 'Warm and tangled. Eases a lot of stress', exact: 'Stress down 40', season: 'Winter', use: b => b.stress = Math.max(0, b.stress - 40) },
 };
 function stage(b) {
     const f = b.age / (b.age + b.left || 1);
