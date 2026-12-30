@@ -44,7 +44,7 @@ label input,label select{margin-top:7px}
 /* a move's power, chance to hit and charge */
 .stats{display:flex;flex-wrap:wrap;gap:1px 8px;font-weight:800;font-size:clamp(13px,3.6vw,15px);font-variant-numeric:tabular-nums}.stats span{display:inline-flex;align-items:center;gap:2px}.act .stats,.act .stats span{color:var(--ink);font-size:clamp(13px,3.6vw,15px)}.spot .stats{font-size:clamp(12.5px,3.4vw,14px);gap:1px 6px}.acts.list{grid-template-columns:1fr}
 .act .reach{display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:112px}
-/* a distance: four boxes, near to far */
+/* a distance: four boxes, far to near */
 .range{display:inline-flex;vertical-align:-1px;white-space:nowrap}.range i{position:relative;width:13px;height:12px;border:2px solid currentColor;margin-left:-2px}.range i:first-child{margin-left:0;border-radius:4px 0 0 4px}.range i:last-child{border-radius:0 4px 4px 0}.range i.on{background:currentColor content-box;padding:1px}.range i.here::after{content:"";position:absolute;left:-2px;right:-2px;top:13px;height:3px;border-radius:2px;background:currentColor}
 .icon{width:1em;height:1em;vertical-align:-.13em}
 /* a week being acted out, and what came of it */
